@@ -296,7 +296,7 @@ outputs:
     assert "event_id" in qc_status["required_columns"]
     assert "Step 2 QC workflow" in qc_status["suggested_action"]
 
-    summary = dashboard_readiness_summary_frame(cfg=cfg)
+    summary = dashboard_readiness_summary_frame(cfg=config_path)
     assert "artifact" in summary.columns
     assert "artifact_role" in summary.columns
     assert "artifact_label" in summary.columns
@@ -1454,7 +1454,7 @@ def test_metrics_dashboard_readiness_warning_uses_tab_ready(monkeypatch):
         "Some dashboard inputs or tabs are not ready. station_rollup summary can populate its table, but its map needs coordinate columns."
     ]
     assert len(rendered) == 1
-    assert rendered[0].loc[0, "Tab Ready"] is False
+    assert rendered[0].loc[0, "Tab Ready"] == False  # noqa: E712 - pandas returns numpy bools
     assert "coordinate columns" in rendered[0].loc[0, "Tab Message"]
 
 

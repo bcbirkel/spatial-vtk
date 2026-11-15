@@ -3850,18 +3850,24 @@ def _yaml():
     return yaml
 
 
+def _is_pandas_module(module: str) -> bool:
+    """Return whether ``module`` names pandas (pandas 3 reports ``"pandas"``)."""
+
+    return module == "pandas" or module.startswith("pandas.")
+
+
 def _is_pandas_dataframe(value: Any) -> bool:
     """Return whether a value is a pandas DataFrame without importing pandas."""
 
     cls = value.__class__
-    return cls.__name__ == "DataFrame" and cls.__module__.startswith("pandas.")
+    return cls.__name__ == "DataFrame" and _is_pandas_module(cls.__module__)
 
 
 def _is_pandas_series(value: Any) -> bool:
     """Return whether a value is a pandas Series without importing pandas."""
 
     cls = value.__class__
-    return cls.__name__ == "Series" and cls.__module__.startswith("pandas.")
+    return cls.__name__ == "Series" and _is_pandas_module(cls.__module__)
 
 
 def _read_table(path: str | Path) -> Any:

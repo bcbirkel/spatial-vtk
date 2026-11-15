@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import types
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -3490,6 +3491,8 @@ outputs:
 
     monkeypatch.setattr("spatial_vtk.config.run_notebook_step_if_needed", fake_run_notebook_step_if_needed)
 
+    import spatial_vtk.spatial.calculate.corridors as spatial_corridors
+    import spatial_vtk.spatial.calculate.geojson as spatial_geojson
     import spatial_vtk.spatial.calculate.workflow as spatial_workflow
 
     readiness_calls: list[tuple[str, dict[str, object]]] = []

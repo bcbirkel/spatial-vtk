@@ -3834,6 +3834,9 @@ def test_spatial_workflow_loaders_are_top_level_and_lightweight():
         assert name in spatial.__all__
         assert callable(getattr(spatial, name))
     assert "spatial_vtk.spatial.plot.large_run" not in sys.modules
+
+    import spatial_vtk.spatial.plot as spatial_plot
+
     assert callable(spatial_plot.write_standard_spatial_diagnostic_figures)
     assert callable(spatial_plot.write_standard_spatial_map_figures)
     assert spatial_plot.plot_correlogram is spatial_plot.plot_correlogram

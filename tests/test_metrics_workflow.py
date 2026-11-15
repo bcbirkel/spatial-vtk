@@ -2416,6 +2416,9 @@ def test_generic_metric_diagnostics_method_delegates_to_standard_name(tmp_path, 
 
     monkeypatch.setattr(context, "write_standard_metric_diagnostic_plots", fake_standard)
 
+    def _dummy_png_plot(frame: pd.DataFrame, *, output_path, **kwargs) -> None:
+        """Placeholder plot callable; ``fake_standard`` intercepts rendering."""
+
     result = context.write_generic_metric_diagnostic_plots(
         _dummy_png_plot,
         _dummy_png_plot,

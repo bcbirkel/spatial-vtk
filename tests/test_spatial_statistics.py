@@ -4715,7 +4715,7 @@ def test_spatial_figure_context_uses_explicit_table_owner_for_overlapping_schema
     assert written_metadata["source_rows_role"] == "pre_aggregation_event_centered_residual_rows"
     status = figure_sidecar_status_frame(context.event_context.sidecar_output_dir).set_index("figure")
     status_row = status.loc[output.name]
-    assert status_row["event_centered"] is True
+    assert status_row["event_centered"] == True  # noqa: E712 - pandas returns numpy bools
     assert status_row["event_centering"] == "event_mean_removed"
     assert status_row["plot_table_role"] == "event-centered residuals; event means removed"
     assert status_row["source_table_role"] == "event-centered residuals; event means removed"

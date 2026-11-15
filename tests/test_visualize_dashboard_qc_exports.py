@@ -388,8 +388,8 @@ outputs:
     )
 
     try:
-        metric_root = write_dashboard_metric_dataset(rows, cfg=cfg)
-        summary_paths = write_dashboard_summary_dataset(cfg=cfg)
+        metric_root = write_dashboard_metric_dataset(rows, cfg=config_path)
+        summary_paths = write_dashboard_summary_dataset(cfg=config_path)
     finally:
         clear_active_config()
 
@@ -806,7 +806,7 @@ def test_dashboard_metric_dataset_readiness_uses_partition_column_union(tmp_path
 
     readiness = dashboard_metric_dataset_readiness_frame(root).iloc[0]
 
-    assert readiness["ready"] is True
+    assert readiness["ready"] == True  # noqa: E712 - pandas returns numpy bools
     assert readiness["readiness"] == "ready"
     assert readiness["status_reason"] == "ready"
     assert readiness["file_count"] == 2
@@ -827,7 +827,7 @@ def test_dashboard_metric_dataset_readiness_counts_csv_with_quoted_newlines(tmp_
 
     readiness = dashboard_metric_dataset_readiness_frame(dataset).iloc[0]
 
-    assert readiness["ready"] is True
+    assert readiness["ready"] == True  # noqa: E712 - pandas returns numpy bools
     assert readiness["readiness"] == "ready"
     assert readiness["status_reason"] == "ready"
     assert readiness["row_count"] == 2

@@ -1383,6 +1383,8 @@ def test_generated_cli_reference_names_plot_defaults():
     root = Path(__file__).resolve().parents[1]
     plot_text = (root / "docs" / "reference" / "cli" / "plot.rst").read_text(encoding="utf-8")
     map_text = (root / "docs" / "reference" / "cli" / "map.rst").read_text(encoding="utf-8")
+    visualize_text = (root / "docs" / "reference" / "cli" / "visualize.rst").read_text(encoding="utf-8")
+    generator_text = (root / "tools" / "generate_cli_reference.py").read_text(encoding="utf-8")
     cli_pages_text = "\n".join(
         path.read_text(encoding="utf-8")
         for path in sorted((root / "docs" / "reference" / "cli").glob("*.rst"))
@@ -5102,3 +5104,16 @@ def test_cli_spatial_plot_list_includes_pattern_similarity_defaults(capsys):
     assert "directional-correlogram" in captured.out
     assert "config:distance_bin_correlations" in captured.out
     assert "--fit(fit_df)=optional" in captured.out
+
+
+def test_cli_jsonable_detects_pandas_objects_across_pandas_versions():
+    """pandas 3 reports ``DataFrame.__module__ == "pandas"``; payloads must still serialize."""
+
+    import pandas as pd
+
+    from spatial_vtk.cli import _jsonable
+
+    payload = _jsonable({"frame": pd.DataFrame({"a": [1, None]}), "series": pd.Series({"b": 2})})
+
+    assert payload == {"frame": [{"a": 1.0}, {"a": None}], "series": {"b": 2}}
+    json.dumps(payload)
