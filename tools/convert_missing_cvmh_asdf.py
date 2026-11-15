@@ -244,7 +244,7 @@ def convert_one_event(row: dict[str, Any], stations: dict[str, dict[str, float]]
 
 def raw_events_with_receivers(raw_root: Path) -> dict[str, Path]:
     out: dict[str, Path] = {}
-    for event_dir in sorted(path for path in raw_root.iterdir() if path.is_dir() and path.name.startswith("ci")):
+    for event_dir in sorted(path for path in raw_root.iterdir() if path.is_dir()):
         candidates = sorted(
             (event_dir / "WAVEFORM_DATA").glob("INTERNAL/*/*/*/receivers.h5"),
             key=lambda path: (path.stat().st_size, path.stat().st_mtime),

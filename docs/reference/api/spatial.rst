@@ -673,6 +673,9 @@ Public helpers exposed by ``spatial_vtk.spatial.map``:
      - Map selected station-event corridors and boundary-crossing paths.
    * - ``plot_geojson_polygons_map``
      - Map configured GeoJSON regions and preview polygon selections.
+   * - ``plot_geojson_region_type_map``
+     - Map GeoJSON regions colored by categorical ``region_type`` on imagery,
+       with collision-avoiding region labels and no station/event layers.
    * - ``plot_station_bias_map`` and ``plot_cluster_map``
      - Map station bias and spatial cluster assignments.
    * - ``plot_pca_mode_map`` and ``plot_pca_summary``

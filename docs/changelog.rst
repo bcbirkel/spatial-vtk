@@ -1,6 +1,48 @@
 Changelog
 =========
 
+2026-11-14
+----------
+
+- **Absolute-time pair alignment** *(Fixed)*
+
+  - Pair metrics now resample observed and synthetic traces onto their shared
+    absolute-time overlap when both traces carry start times, so
+    ``original_cc``, ``traveltime_delay``, and ``delay_corrected_cc`` no
+    longer compare samples with offset origins.
+  - PhaseNet cycle-corrected delays convert absolute pick times onto the
+    aligned sample grid instead of reusing waveform-local relative picks.
+  - Pair trimming keeps observed/synthetic samples index-aligned and drops
+    only jointly invalid samples.
+
+- **Final-metrics delay normalization** *(Added)*
+
+  - Added ``apply_absolute_time_delay_corrections`` and
+    ``write_absolute_time_delay_corrected_metrics_table`` to
+    ``spatial_vtk.metrics.finalize``, plus an
+    ``--absolute-time-delay-corrections`` CLI flag, to promote
+    ``phasenet_cycle_corrected_*`` values into the public delay/CC columns.
+  - Metric outputs now preserve PhaseNet pick and cycle-correction columns
+    through path-backed enrichment, and the pick catalog keeps
+    ``failure_reason`` as an auditable no-pick outcome.
+
+- **Canonical model-aware metric tables** *(Added)*
+
+  - Added ``spatial_vtk.metrics.canonical`` for model-aware QC inventories,
+    rerun ledgers, and canonical final metric tables, with the matching
+    ``qc_inventory_canonical_model_aware``, ``source_manifest_canonical_model_aware``,
+    ``metrics_rerun_ledger``, and ``metrics_final_canonical_phasenet_cycle``
+    default output names.
+  - Added analysis helpers ``spatial_vtk.metrics.abf``, ``focal_mechanism``,
+    ``gmm_variance``, ``radiation``, and
+    ``spatial_vtk.spatial.calculate.model_predictors`` / ``path_predictors``.
+
+- **Region-type reference map** *(Added)*
+
+  - Added ``plot_geojson_region_type_map`` to ``spatial_vtk.spatial.map`` for
+    clean region reference maps colored by ``region_type`` on Esri World
+    Imagery, with collision-avoiding labels.
+
 2026-06-22
 ----------
 

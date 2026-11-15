@@ -3924,6 +3924,122 @@ def test_metric_workflow_uses_phasenet_cycle_corrected_delay(tmp_path) -> None:
     assert by_metric.loc["traveltime_delay", "obs_p_pick_provenance"] == "phasenet"
 
 
+def test_pair_metrics_align_trace_start_times_before_correlation(tmp_path) -> None:
+    """Pair metrics should compare samples on a common absolute-time grid."""
+
+    dt = 0.01
+    obs_time = np.arange(0.0, 10.0, dt)
+    syn_time = np.arange(0.0, 8.0, dt)
+
+    def packet(absolute_time: np.ndarray) -> np.ndarray:
+        envelope = np.exp(-0.5 * ((absolute_time - 5.0) / 0.45) ** 2)
+        return envelope * np.sin(2.0 * np.pi * 1.0 * (absolute_time - 5.0))
+
+    observed = packet(obs_time)
+    synthetic = packet(syn_time + 1.0)
+    obs_path = tmp_path / "obs_absolute.npz"
+    syn_path = tmp_path / "syn_absolute.npz"
+    _write_npz_waveform(
+        obs_path,
+        observed,
+        station="ABC",
+        channel="HNZ",
+        sampling_rate=1.0 / dt,
+        starttime="2020-01-01T00:00:00Z",
+    )
+    _write_npz_waveform(
+        syn_path,
+        synthetic,
+        station="ABC",
+        channel="HNZ",
+        sampling_rate=1.0 / dt,
+        starttime="2020-01-01T00:00:01Z",
+    )
+    task = MetricWorkflowTask(
+        task_id="absolute-alignment-test",
+        event_id="e1",
+        station="ABC",
+        component="Z",
+        model="m1",
+        obs_waveform_path=str(obs_path),
+        syn_waveform_path=str(syn_path),
+        dt=dt,
+        metrics=("original_cc", "traveltime_delay", "delay_corrected_cc"),
+        transforms=(),
+        output_mode="full",
+        delay_method="bounded",
+        use_qc=False,
+    )
+
+    rows = run_metric_tasks([task])
+    by_metric = rows.set_index("metric")
+
+    assert by_metric.loc["original_cc", "value"] > 0.99
+    assert by_metric.loc["traveltime_delay", "value"] == pytest.approx(0.0, abs=dt)
+    assert by_metric.loc["delay_corrected_cc", "value"] > 0.99
+
+
+def test_metric_workflow_phasenet_delay_uses_trace_start_times(tmp_path) -> None:
+    """PhaseNet delay correction should use a common absolute trace reference."""
+
+    dt = 0.01
+    time = np.arange(0.0, 8.0, dt)
+    envelope = np.exp(-0.5 * ((time - 4.0) / 0.75) ** 2)
+    observed_packet = envelope * np.sin(2.0 * np.pi * 1.0 * time)
+    synthetic_packet = np.interp(time - 0.25, time, observed_packet, left=0.0, right=0.0)
+    obs_path = tmp_path / "obs_phasenet_absolute.npz"
+    syn_path = tmp_path / "syn_phasenet_absolute.npz"
+    _write_npz_waveform(
+        obs_path,
+        np.pad(observed_packet, (2000, 0)),
+        station="ABC",
+        channel="HNZ",
+        sampling_rate=1.0 / dt,
+        starttime="2025-01-01T00:00:00Z",
+    )
+    _write_npz_waveform(
+        syn_path,
+        synthetic_packet,
+        station="ABC",
+        channel="HNZ",
+        sampling_rate=1.0 / dt,
+        starttime="2025-01-01T00:00:20Z",
+    )
+    task = MetricWorkflowTask(
+        task_id="phasenet-absolute-time-test",
+        event_id="e1",
+        station="ABC",
+        component="Z",
+        model="m1",
+        passband="1-2 sec",
+        obs_waveform_path=str(obs_path),
+        syn_waveform_path=str(syn_path),
+        dt=dt,
+        period_min_s=1.0,
+        period_max_s=2.0,
+        metrics=("traveltime_delay", "delay_corrected_cc"),
+        transforms=(),
+        output_mode="full",
+        delay_method="phasenet_cycle",
+        obs_p_pick_abs="2025-01-01T00:00:24.000000Z",
+        syn_p_pick_abs="2025-01-01T00:00:24.250000Z",
+        obs_p_pick_rel_s=24.0,
+        syn_p_pick_rel_s=4.25,
+        obs_p_pick_probability=0.4,
+        syn_p_pick_probability=0.5,
+        obs_p_pick_provenance="phasenet",
+        syn_p_pick_provenance="phasenet",
+        use_qc=False,
+    )
+
+    rows = run_metric_tasks([task])
+    by_metric = rows.set_index("metric")
+
+    assert by_metric.loc["traveltime_delay", "phasenet_traveltime_delay_s"] == pytest.approx(0.25, abs=dt)
+    assert by_metric.loc["traveltime_delay", "value"] == pytest.approx(0.25, abs=dt)
+    assert by_metric.loc["delay_corrected_cc", "value"] > 0.98
+
+
 def test_metric_plan_attaches_arrival_pick_catalog_with_component_fallback(tmp_path) -> None:
     """Planning should attach exact picks or inherited station-component picks."""
 
@@ -4447,7 +4563,7 @@ outputs:
     assert (tables / "metrics_enriched.parquet").exists()
 
 
-def _write_npz_waveform(path, samples, *, station: str, channel: str, sampling_rate: float) -> None:
+def _write_npz_waveform(path, samples, *, station: str, channel: str, sampling_rate: float, starttime: str = "") -> None:
     """Write one lightweight waveform fixture.
 
     Parameters
@@ -4471,4 +4587,5 @@ def _write_npz_waveform(path, samples, *, station: str, channel: str, sampling_r
         station=station,
         channels=np.array([channel]),
         sampling_rate=float(sampling_rate),
+        starttime=starttime,
     )

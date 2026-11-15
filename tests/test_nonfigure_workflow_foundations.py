@@ -38,6 +38,7 @@ from spatial_vtk.metrics.calculate.phasenet_adapter import (
     normalize_phasenet_output,
     prepare_phasenet_numpy_inputs,
 )
+from spatial_vtk.metrics.finalize import apply_absolute_time_delay_corrections
 from spatial_vtk.qc.build.inventory import (
     _passband_quality_summary,
     build_trace_inventory,
@@ -74,6 +75,48 @@ class Coordinates:
     latitude: float
     longitude: float
     elevation: float
+
+
+def test_absolute_time_delay_corrections_promote_cycle_values() -> None:
+    """Finalized delay tables should expose absolute-time PhaseNet values."""
+
+    rows = pd.DataFrame(
+        [
+            {
+                "metric": "traveltime_delay",
+                "value": -9.0,
+                "phasenet_metric_value": -9.0,
+                "phasenet_traveltime_delay_s": -0.5,
+                "phasenet_cycle_corrected_delay_s": -0.75,
+            },
+            {
+                "metric": "delay_corrected_cc",
+                "value": 0.1,
+                "phasenet_metric_value": 0.1,
+                "phasenet_delay_corrected_cc": 0.1,
+                "phasenet_cycle_corrected_cc": 0.6,
+            },
+            {
+                "metric": "PGA",
+                "value": 3.0,
+                "phasenet_metric_value": np.nan,
+                "phasenet_delay_corrected_cc": np.nan,
+                "phasenet_cycle_corrected_cc": np.nan,
+            },
+        ]
+    )
+
+    corrected = apply_absolute_time_delay_corrections(rows)
+
+    delay_row = corrected.loc[corrected["metric"].eq("traveltime_delay")].iloc[0]
+    cc_row = corrected.loc[corrected["metric"].eq("delay_corrected_cc")].iloc[0]
+    pga_row = corrected.loc[corrected["metric"].eq("PGA")].iloc[0]
+    assert delay_row["value"] == pytest.approx(0.75)
+    assert delay_row["phasenet_metric_value"] == pytest.approx(0.75)
+    assert cc_row["value"] == pytest.approx(0.6)
+    assert cc_row["phasenet_metric_value"] == pytest.approx(0.6)
+    assert cc_row["phasenet_delay_corrected_cc"] == pytest.approx(0.6)
+    assert pga_row["value"] == pytest.approx(3.0)
 
 
 @dataclass

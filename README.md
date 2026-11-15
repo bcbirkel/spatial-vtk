@@ -64,6 +64,16 @@ are missing, it prints both the generic source-checkout install command and the
 same command with the active Python executable, which helps catch installs sent
 to the wrong Python environment.
 
+## Reproducible analysis and figures
+
+Keep reusable scripts, plotting functions, and Slurm submission scripts in a
+tracked repository location such as `tools/`, `src/`, or a documented research
+subdirectory. Do not put reusable implementation in `/tmp`, a scratch
+directory, notebook output, or shell history. Every generated figure must be
+traceable to its tracked builder and have a durable manifest or sidecar that
+records source data, filters, transformations, and output files. Temporary
+locations may contain only disposable execution copies of tracked scripts.
+
 ## Structure
 
 - `spatial_vtk.io`: metadata preparation, input inventories, waveform

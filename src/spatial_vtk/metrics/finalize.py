@@ -28,6 +28,7 @@ DEFAULT_EVENTS = Path("runs/outputs/tables/prepared_events.csv")
 DEFAULT_REGIONS = Path("runs/inputs/geospatial/regions_updated.geojson")
 DEFAULT_GEOLOGY = Path("runs/inputs/metadata/geologic_metadata.csv")
 DEFAULT_OUTPUT_NAME = "metrics_final_enriched.parquet"
+DEFAULT_WDELAY_OUTPUT = Path("runs/outputs/tables/metrics_enriched_wdelay.parquet")
 
 
 def build_final_metrics_table(
@@ -106,6 +107,63 @@ def write_final_metrics_table(
         geologic_metadata=geologic_metadata,
         geology_coordinate_rounds=geology_coordinate_rounds,
     )
+    frame.to_parquet(output_path, index=False)
+    return output_path
+
+
+def apply_absolute_time_delay_corrections(metrics: pd.DataFrame | str | Path) -> pd.DataFrame:
+    """Return metrics with PhaseNet delay/CC columns using absolute-time timing.
+
+    Older enriched delay tables can contain absolute-time-aware PhaseNet cycle
+    results in ``phasenet_cycle_corrected_*`` columns while leaving the public
+    ``value``, ``phasenet_metric_value``, and ``phasenet_delay_corrected_cc``
+    columns on the earlier waveform-local timing convention. This normalizes
+    those public columns in-place:
+
+    - ``traveltime_delay`` rows use ``-phasenet_cycle_corrected_delay_s`` when
+      finite, falling back to ``-phasenet_traveltime_delay_s``.
+    - ``delay_corrected_cc`` rows use ``phasenet_cycle_corrected_cc`` when
+      finite, falling back to ``phasenet_delay_corrected_cc``.
+    """
+
+    out = _read_table(metrics)
+    if "metric" not in out.columns:
+        return out
+    metric = out["metric"].astype(str)
+    delay_mask = metric.eq("traveltime_delay")
+    cc_mask = metric.eq("delay_corrected_cc")
+    if delay_mask.any():
+        delay_value = _negative_numeric_with_fallback(
+            out,
+            primary="phasenet_cycle_corrected_delay_s",
+            fallback="phasenet_traveltime_delay_s",
+        )
+        finite = delay_mask & delay_value.notna()
+        for column in ("value", "phasenet_metric_value"):
+            if column in out.columns:
+                out.loc[finite, column] = delay_value.loc[finite]
+    if cc_mask.any():
+        cc_value = _numeric_with_fallback(
+            out,
+            primary="phasenet_cycle_corrected_cc",
+            fallback="phasenet_delay_corrected_cc",
+        )
+        finite = cc_mask & cc_value.notna()
+        for column in ("value", "phasenet_metric_value", "phasenet_delay_corrected_cc"):
+            if column in out.columns:
+                out.loc[finite, column] = cc_value.loc[finite]
+    return out
+
+
+def write_absolute_time_delay_corrected_metrics_table(
+    metrics: pd.DataFrame | str | Path,
+    output: str | Path = DEFAULT_WDELAY_OUTPUT,
+) -> Path:
+    """Write an enriched metrics table with absolute-time delay/CC values."""
+
+    output_path = Path(output).expanduser()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    frame = apply_absolute_time_delay_corrections(metrics)
     frame.to_parquet(output_path, index=False)
     return output_path
 
@@ -429,6 +487,20 @@ def _fill_blank_values(base: pd.Series, fallback: pd.Series) -> pd.Series:
     return out
 
 
+def _numeric_with_fallback(df: pd.DataFrame, *, primary: str, fallback: str) -> pd.Series:
+    values = pd.Series(pd.NA, index=df.index, dtype="Float64")
+    if fallback in df.columns:
+        values = pd.to_numeric(df[fallback], errors="coerce").astype("Float64")
+    if primary in df.columns:
+        primary_values = pd.to_numeric(df[primary], errors="coerce").astype("Float64")
+        values = primary_values.where(primary_values.notna(), values)
+    return values
+
+
+def _negative_numeric_with_fallback(df: pd.DataFrame, *, primary: str, fallback: str) -> pd.Series:
+    return -_numeric_with_fallback(df, primary=primary, fallback=fallback)
+
+
 def _first_defined(*values: object) -> object:
     for value in values:
         if pd.isna(value):
@@ -449,6 +521,11 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--metrics-input", type=Path, default=DEFAULT_INPUT, help="Input metrics parquet/csv path.")
     parser.add_argument("--output", type=Path, default=None, help="Output parquet path.")
+    parser.add_argument(
+        "--absolute-time-delay-corrections",
+        action="store_true",
+        help="Apply absolute-time PhaseNet delay/CC corrections before writing.",
+    )
     parser.add_argument("--stations", type=Path, default=DEFAULT_STATIONS, help="Prepared station metadata table.")
     parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS, help="Prepared event metadata table.")
     parser.add_argument("--regions-geojson", type=Path, default=DEFAULT_REGIONS, help="Region GeoJSON polygon file.")
@@ -466,15 +543,27 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     args = _build_parser().parse_args(argv)
     coordinate_rounds = _parse_coordinate_rounds(args.geology_coordinate_rounds)
-    output = write_final_metrics_table(
-        args.metrics_input,
-        args.output,
-        stations=args.stations,
-        events=args.events,
-        regions_geojson=args.regions_geojson,
-        geologic_metadata=args.geologic_metadata,
-        geology_coordinate_rounds=coordinate_rounds,
-    )
+    if args.absolute_time_delay_corrections:
+        base = build_final_metrics_table(
+            args.metrics_input,
+            stations=args.stations,
+            events=args.events,
+            regions_geojson=args.regions_geojson,
+            geologic_metadata=args.geologic_metadata,
+            geology_coordinate_rounds=coordinate_rounds,
+        )
+        output_path = args.output or DEFAULT_WDELAY_OUTPUT
+        output = write_absolute_time_delay_corrected_metrics_table(base, output_path)
+    else:
+        output = write_final_metrics_table(
+            args.metrics_input,
+            args.output,
+            stations=args.stations,
+            events=args.events,
+            regions_geojson=args.regions_geojson,
+            geologic_metadata=args.geologic_metadata,
+            geology_coordinate_rounds=coordinate_rounds,
+        )
     final = pd.read_parquet(output)
     print(f"wrote={output}")
     print(f"rows={len(final)}")

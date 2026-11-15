@@ -28,6 +28,7 @@ import pandas as pd
 DEFAULT_ROOT = Path("/project2/jvidale_1700/spatial-vtk")
 DEFAULT_OBS = Path("/project2/jvidale_1700/data/all_merged_gmprocess")
 DEFAULT_PYTHON = Path("/project2/jvidale_1700/miniforge3/envs/gmprocess/bin/python")
+DEFAULT_NATIVE_PHASENET_PYTHON = Path("/project2/jvidale_1700/miniforge3/envs/spatial-vtk/bin/python")
 MODEL_PRESETS = {
     "cvmsi": {
         "raw": "/project2/jvidale_1700/Salvus_HPC/codebase/slurm_material_meshes/cvmsi_0.6x1.2_slurm_meshing/20260506_material_0.6x1.2/EVENTS",
@@ -81,8 +82,10 @@ def parse_args() -> argparse.Namespace:
             "write-slurm",
             "submit-metrics",
             "combine",
+            "finalize-batch",
             "validate",
             "prep-all",
+            "prep-existing",
         ),
     )
     parser.add_argument("--root", type=Path, default=DEFAULT_ROOT)
@@ -107,9 +110,24 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--combine-mem", default="32G")
     parser.add_argument("--submit-combine", action="store_true")
     parser.add_argument("--arrival-pick-catalog", type=Path, default=None)
+    parser.add_argument(
+        "--source-manifest",
+        type=Path,
+        default=None,
+        help="Optional observed-supported source manifest; limits QC/picks/metrics to exact event-network-station rows.",
+    )
     parser.add_argument("--phasenet-command", default=os.environ.get("SVTK_PHASENET_COMMAND", "python -m phasenet.predict"))
+    parser.add_argument("--picker-backend", choices=("native2018", "cli"), default="native2018")
+    parser.add_argument("--native-phasenet-python", type=Path, default=DEFAULT_NATIVE_PHASENET_PYTHON)
+    parser.add_argument("--native-phasenet-checkpoint-dir", type=Path, default=Path("/scratch2/birkel/phasenet2018_checkpoint"))
+    parser.add_argument("--native-phasenet-device", default="cuda")
     parser.add_argument("--phasenet-model-dir", type=Path, default=None)
     parser.add_argument("--phasenet-min-p-prob", type=float, default=0.1)
+    parser.add_argument(
+        "--require-phasenet",
+        action="store_true",
+        help="Fail preparation when independent PhaseNet picks cannot be generated; never fall back to bounded delays.",
+    )
     args = parser.parse_args()
     apply_model_preset(args)
     return args
@@ -146,7 +164,25 @@ def paths(args: argparse.Namespace) -> dict[str, Path]:
         "phasenet_work": out / "phasenet_work",
         "config": out / "spatial_vtk_config_incremental.yaml",
         "metric_outputs": out / "metric_outputs",
+        "incremental_final": out / "metrics_final_incremental_phasenet_cycle.parquet",
     }
+
+
+def selected_source_manifest(args: argparse.Namespace) -> pd.DataFrame | None:
+    """Return exact source rows selected for this model, when requested."""
+
+    if args.source_manifest is None:
+        return None
+    frame = pd.read_parquet(args.source_manifest) if args.source_manifest.suffix.lower() in {".parquet", ".pq"} else pd.read_csv(args.source_manifest)
+    model_column = "metrics_model" if "metrics_model" in frame.columns else "model"
+    required = {"event_id", "station", model_column}
+    missing = sorted(required - set(frame.columns))
+    if missing:
+        raise ValueError(f"Source manifest missing required columns: {missing}")
+    frame = frame[frame[model_column].astype(str).eq(args.model_name)].copy()
+    if "network" not in frame.columns:
+        frame["network"] = ""
+    return frame
 
 
 def event_csv(args: argparse.Namespace) -> Path:
@@ -171,7 +207,7 @@ def receiver_file(event_dir: Path) -> Path | None:
 
 def raw_events_with_receivers(raw_root: Path) -> dict[str, Path]:
     out: dict[str, Path] = {}
-    for event_dir in sorted(p for p in raw_root.iterdir() if p.is_dir() and p.name.startswith("ci")):
+    for event_dir in sorted(p for p in raw_root.iterdir() if p.is_dir()):
         h5_path = receiver_file(event_dir)
         if h5_path is not None:
             out[event_dir.name] = h5_path
@@ -432,6 +468,49 @@ def synthetic_stations(path: Path) -> set[str]:
     return {trace_station(tr) for tr in read(str(path), headonly=True) if trace_station(tr)}
 
 
+def synthetic_event_metadata(args: argparse.Namespace, event_id: str, primary_path: Path) -> pd.Series | None:
+    """Recover event metadata from the physical ASDF when catalog metadata is incomplete.
+
+    The canonical source universe intentionally includes observed-supported records
+    beyond the older ``master_event_list.csv``.  ASDF inventories retain the event
+    origin, so use that provenance rather than silently dropping those records.
+    CVM-H's mseed inventory has no equivalent catalog; for it, fall back to the
+    matching CVM-SI ASDF event metadata when present.
+    """
+
+    candidates = [primary_path]
+    cvmsi_path = Path(str(MODEL_PRESETS["cvmsi"]["synthetic"])) / f"{event_id}.asdf"
+    if cvmsi_path not in candidates:
+        candidates.append(cvmsi_path)
+    for candidate in candidates:
+        if candidate.suffix.lower() != ".asdf" or not candidate.exists():
+            continue
+        try:
+            import pyasdf
+
+            with pyasdf.ASDFDataSet(str(candidate), mode="r") as dataset:
+                if not dataset.events:
+                    continue
+                event = dataset.events[0]
+                if not event.origins:
+                    continue
+                origin = event.preferred_origin() or event.origins[0]
+                magnitude = event.preferred_magnitude() or (event.magnitudes[0] if event.magnitudes else None)
+                return pd.Series(
+                    {
+                        "event_id": event_id,
+                        "event_lat": float(origin.latitude),
+                        "event_lon": float(origin.longitude),
+                        "start": str(origin.time),
+                        "magnitude": float(magnitude.mag) if magnitude and magnitude.mag is not None else float("nan"),
+                        "metadata_source": f"asdf_event_catalog:{candidate}",
+                    }
+                )
+        except Exception:
+            continue
+    return None
+
+
 def first_trace_meta(stream: Any, sta: str, comp: str) -> dict[str, object] | None:
     for tr in stream:
         if trace_station(tr) == sta and trace_component(tr) == comp:
@@ -456,7 +535,20 @@ def prepare_qc(args: argparse.Namespace) -> None:
     out = p["out"]
     out.mkdir(parents=True, exist_ok=True)
     (out / "observed_rotated").mkdir(parents=True, exist_ok=True)
-    event_ids = [line.strip() for line in p["event_list"].read_text().splitlines() if line.strip()]
+    selected_manifest = selected_source_manifest(args)
+    event_ids = (
+        sorted(selected_manifest["event_id"].astype(str).unique())
+        if selected_manifest is not None
+        else [line.strip() for line in p["event_list"].read_text().splitlines() if line.strip()]
+    )
+    selected_pairs = (
+        {
+            (str(row.event_id), str(row.network).upper(), str(row.station).upper())
+            for row in selected_manifest[["event_id", "network", "station"]].itertuples(index=False)
+        }
+        if selected_manifest is not None
+        else None
+    )
     events = pd.read_csv(event_csv(args)).set_index("event_id")
     stations = pd.read_csv(station_csv(args))
     station_meta = stations.copy()
@@ -468,10 +560,23 @@ def prepare_qc(args: argparse.Namespace) -> None:
     event_station_rows: list[dict[str, object]] = []
     summary_rows: list[dict[str, object]] = []
     for event_id in event_ids:
-        if event_id not in events.index:
-            raise KeyError(f"{event_id} missing from event metadata")
-        event = events.loc[event_id]
         syn_path = synthetic_path_for_event(args, event_id)
+        if event_id in events.index:
+            event = events.loc[event_id]
+        else:
+            event = synthetic_event_metadata(args, event_id, syn_path)
+            if event is None:
+                summary_rows.append(
+                    {
+                        "event_id": event_id,
+                        "observed_path": "",
+                        "observed_stations": 0,
+                        "synthetic_stations": 0,
+                        "overlap_stations": 0,
+                        "status": "missing_event_metadata_in_catalog_and_asdf",
+                    }
+                )
+                continue
         obs_source = args.observed_root / f"{event_id}_proc.pkl"
         syn_stations = synthetic_stations(syn_path) if syn_path.exists() else set()
         rotated_path = out / "observed_rotated" / event_id / f"{event_id}_proc.pkl"
@@ -486,6 +591,12 @@ def prepare_qc(args: argparse.Namespace) -> None:
         obs_components = station_components(rotated)
         obs_stations = {sta for sta, comps in obs_components.items() if comps & set(COMPONENTS)}
         overlap = sorted(obs_stations & syn_stations & set(station_lookup.index))
+        if selected_pairs is not None:
+            overlap = [
+                sta
+                for sta in overlap
+                if (event_id, str(station_lookup.loc[sta].get("network", "")).upper(), sta.upper()) in selected_pairs
+            ]
         for sta in overlap:
             sta_row = station_lookup.loc[sta]
             distance_m, az, baz = gps2dist_azimuth(float(event["event_lat"]), float(event["event_lon"]), float(sta_row["lat"]), float(sta_row["lon"]))
@@ -590,6 +701,8 @@ def prepare_qc(args: argparse.Namespace) -> None:
         )
         trace_parts.append(rows)
     trace_qc = pd.concat(trace_parts, ignore_index=True) if trace_parts else pd.DataFrame()
+    if not trace_qc.empty:
+        trace_qc["model"] = args.model_name
     trace_qc.to_parquet(out / "trace_qc_overlap_rtz.parquet", index=False)
     print(json.dumps({"trace_qc_rows": len(trace_qc)}), flush=True)
     metric_qc = build_metric_qc_summary(
@@ -609,6 +722,7 @@ def prepare_qc(args: argparse.Namespace) -> None:
         resume=True,
         checkpoint_interval=250,
     )
+    metric_qc["model"] = args.model_name
     metric_qc.to_parquet(out / "metric_qc_overlap.parquet", index=False)
     print(json.dumps({"metric_qc_rows": len(metric_qc), "events": int(metric_qc["event_id"].nunique())}), flush=True)
     metric_qc.groupby(["source", "metric_group", "metric", "qc_status"], dropna=False).size().reset_index(name="rows").to_csv(out / "metric_qc_overlap_summary.csv", index=False)
@@ -769,6 +883,28 @@ def pick_arrivals(args: argparse.Namespace) -> None:
     print(json.dumps({"stage": "pick-arrivals", "groups": len(groups), "picks": int(len(picks)), "output": str(result)}))
 
 
+def pick_arrivals_native2018(args: argparse.Namespace) -> None:
+    """Run the installed native PhaseNet-2018 API in its dedicated runtime."""
+
+    p = paths(args)
+    output = args.arrival_pick_catalog or p["arrival_pick_catalog"]
+    cmd = [
+        str(args.native_phasenet_python),
+        "tools/run_native_phasenet2018_picker.py",
+        "--observed-inventory", str(p["out"] / "observed_metric_inventory_rtz.parquet"),
+        "--synthetic-inventory", str(p["out"] / "synthetic_metric_inventory_rtz.parquet"),
+        "--output-catalog", str(output),
+        "--checkpoint-dir", str(args.native_phasenet_checkpoint_dir),
+        "--work-dir", str(p["phasenet_work"] / "native2018"),
+        "--device", str(args.native_phasenet_device),
+        "--min-p-prob", str(args.phasenet_min_p_prob),
+    ]
+    env = os.environ.copy()
+    env.update({"PYTHONPATH": "src", "PYTHONNOUSERSITE": "1", "OMP_NUM_THREADS": "1"})
+    proc = subprocess.run(cmd, cwd=args.root, text=True, env=env, check=True)
+    print(json.dumps({"stage": "pick-arrivals-native2018", "returncode": proc.returncode, "output": str(output)}))
+
+
 def manifest_batch_count(path: Path) -> int:
     with path.open() as handle:
         manifest = json.load(handle)
@@ -776,20 +912,31 @@ def manifest_batch_count(path: Path) -> int:
 
 
 def forwarded_model_args(args: argparse.Namespace) -> str:
-    return (
+    forwarded = (
         f"--model-preset {args.model_preset} "
         f"--raw-events-root {args.raw_events_root} "
         f"--synthetic-root {args.synthetic_root} "
         f"--model-name {args.model_name} "
         f"--output-format {args.output_format}"
     )
+    if args.source_manifest is not None:
+        forwarded += f" --source-manifest {args.source_manifest}"
+    return forwarded
 
 
 def forwarded_picker_args(args: argparse.Namespace) -> str:
-    parts = [f"--phasenet-command {json.dumps(str(args.phasenet_command))}"]
+    parts = [
+        f"--phasenet-command {json.dumps(str(args.phasenet_command))}",
+        f"--picker-backend {args.picker_backend}",
+        f"--native-phasenet-python {args.native_phasenet_python}",
+        f"--native-phasenet-checkpoint-dir {args.native_phasenet_checkpoint_dir}",
+        f"--native-phasenet-device {args.native_phasenet_device}",
+    ]
     if args.phasenet_model_dir is not None:
         parts.append(f"--phasenet-model-dir {args.phasenet_model_dir}")
     parts.append(f"--phasenet-min-p-prob {args.phasenet_min_p_prob:g}")
+    if args.require_phasenet:
+        parts.append("--require-phasenet")
     if args.arrival_pick_catalog is not None:
         parts.append(f"--arrival-pick-catalog {args.arrival_pick_catalog}")
     return " ".join(parts)
@@ -849,8 +996,8 @@ export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 export PYTHONPATH=src
-{args.python} tools/run_cvmsi_incremental_workflow.py combine --batch-name {batch_name(args.batch_name)} {forwarded_model_args(args)}
-{args.python} tools/run_cvmsi_incremental_workflow.py validate --batch-name {batch_name(args.batch_name)} {forwarded_model_args(args)}
+{args.python} tools/run_cvmsi_incremental_workflow.py {"finalize-batch" if args.source_manifest is not None else "combine"} --batch-name {batch_name(args.batch_name)} {forwarded_model_args(args)}
+{"" if args.source_manifest is not None else f"{args.python} tools/run_cvmsi_incremental_workflow.py validate --batch-name {batch_name(args.batch_name)} {forwarded_model_args(args)}"}
 """
     )
     print(json.dumps({"metric_slurm": str(metric_slurm), "combine_slurm": str(combine_slurm), "batches": batch_count}, indent=2))
@@ -880,7 +1027,7 @@ export OPENBLAS_NUM_THREADS=1
 export MKL_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1
 export PYTHONPATH=src
-{args.python} tools/run_cvmsi_incremental_workflow.py prep-all \\
+{args.python} tools/run_cvmsi_incremental_workflow.py {"prep-existing" if args.source_manifest is not None else "prep-all"} \\
   --batch-name {batch_name(args.batch_name)} \\
   {forwarded_model_args(args)} \\
   --batch-count {args.batch_count} \\
@@ -947,6 +1094,9 @@ def write_table(df: pd.DataFrame, path: Path) -> None:
 
 
 def event_ids_for_batch(args: argparse.Namespace) -> set[str]:
+    selected_manifest = selected_source_manifest(args)
+    if selected_manifest is not None:
+        return set(selected_manifest["event_id"].astype(str))
     event_list = paths(args)["event_list"]
     return {line.strip() for line in event_list.read_text().splitlines() if line.strip()}
 
@@ -1089,6 +1239,76 @@ def combine(args: argparse.Namespace) -> None:
     print(json.dumps(summary, indent=2))
 
 
+def finalize_batch(args: argparse.Namespace) -> None:
+    """Finalize one incremental batch without modifying legacy global tables.
+
+    The resulting parquet is an input to ``consolidate_canonical_qc_metrics``.
+    This is intentionally distinct from ``combine``, whose historical role is
+    to overwrite event-wide rows in legacy tables.
+    """
+
+    p = paths(args)
+    results: list[dict[str, object]] = []
+    results.append(
+        run_subprocess(
+            [
+                str(args.python),
+                "-m",
+                "spatial_vtk.cli",
+                "metrics",
+                "merge-batches",
+                "--metric-manifest",
+                str(p["manifest"]),
+                "--metric-rows-output",
+                str(p["metric_rows"]),
+            ],
+            cwd=args.root,
+        )
+    )
+    results.append(
+        run_subprocess(
+            [
+                str(args.python),
+                "-m",
+                "spatial_vtk.cli",
+                "metrics",
+                "outputs",
+                "--config",
+                str(p["config"]),
+                "--metric-rows",
+                str(p["metric_rows"]),
+                "--metrics-output-dir",
+                str(p["metric_outputs"]),
+                "--event-table",
+                str(event_csv(args)),
+                "--station-table",
+                str(station_csv(args)),
+                "--format",
+                "parquet",
+            ],
+            cwd=args.root,
+        )
+    )
+    results.append(
+        run_subprocess(
+            [
+                str(args.python),
+                "-m",
+                "spatial_vtk.metrics.finalize",
+                "--metrics-input",
+                str(p["metric_outputs"] / "metrics_enriched.parquet"),
+                "--output",
+                str(p["incremental_final"]),
+                "--absolute-time-delay-corrections",
+            ],
+            cwd=args.root,
+        )
+    )
+    summary = {"incremental_final": str(p["incremental_final"]), "metric_qc": str(p["out"] / "metric_qc_overlap.parquet"), "results": results}
+    (p["out"] / "finalize_batch_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary, indent=2))
+
+
 def metric_counts(df: pd.DataFrame) -> dict[str, int]:
     if "metric" not in df.columns:
         return {}
@@ -1133,6 +1353,15 @@ def prep_all(args: argparse.Namespace) -> None:
     if not event_ids_for_batch(args):
         print(json.dumps({"stage": "prep-all", "status": "no_new_events", "model": args.model_name}))
         return
+    prepare_and_plan(args)
+
+
+def prepare_and_plan(args: argparse.Namespace) -> None:
+    """Prepare existing synthetic waveforms for QC, PhaseNet, and metrics."""
+
+    if not event_ids_for_batch(args):
+        print(json.dumps({"stage": "prepare-and-plan", "status": "no_selected_events", "model": args.model_name}))
+        return
     write_config(args)
     prepare_qc(args)
     metric_qc = pd.read_parquet(paths(args)["out"] / "metric_qc_overlap.parquet")
@@ -1144,20 +1373,23 @@ def prep_all(args: argparse.Namespace) -> None:
     if pick_catalog.exists():
         print(json.dumps({"stage": "pick-arrivals", "status": "using_existing_catalog", "output": str(pick_catalog)}))
     else:
-        from spatial_vtk.metrics.calculate.arrival_picks import find_phasenet_command
-
-        if find_phasenet_command(args.phasenet_command):
-            pick_arrivals(args)
+        if args.picker_backend == "native2018":
+            pick_arrivals_native2018(args)
         else:
-            print(
-                json.dumps(
-                    {
-                        "stage": "pick-arrivals",
-                        "status": "skipped_no_package_phasenet_cli",
-                        "message": "Incremental metrics will use bounded delay; run direct PhaseNet/cycle enrichment after combine.",
-                    }
+            from spatial_vtk.metrics.calculate.arrival_picks import find_phasenet_command
+
+            if args.require_phasenet or find_phasenet_command(args.phasenet_command):
+                pick_arrivals(args)
+            else:
+                print(
+                    json.dumps(
+                        {
+                            "stage": "pick-arrivals",
+                            "status": "skipped_no_package_phasenet_cli",
+                            "message": "Incremental metrics will use bounded delay; use --picker-backend native2018 for independent picks.",
+                        }
+                    )
                 )
-            )
     plan_metrics(args)
     write_slurm(args)
 
@@ -1176,7 +1408,7 @@ def main() -> None:
     elif args.command == "prepare-qc":
         prepare_qc(args)
     elif args.command == "pick-arrivals":
-        pick_arrivals(args)
+        pick_arrivals_native2018(args) if args.picker_backend == "native2018" else pick_arrivals(args)
     elif args.command == "write-config":
         write_config(args)
     elif args.command == "plan-metrics":
@@ -1191,10 +1423,14 @@ def main() -> None:
         submit_metrics(args)
     elif args.command == "combine":
         combine(args)
+    elif args.command == "finalize-batch":
+        finalize_batch(args)
     elif args.command == "validate":
         validate(args)
     elif args.command == "prep-all":
         prep_all(args)
+    elif args.command == "prep-existing":
+        prepare_and_plan(args)
     else:
         raise ValueError(args.command)
 

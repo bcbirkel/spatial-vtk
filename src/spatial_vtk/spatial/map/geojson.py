@@ -14,7 +14,7 @@ Plot configured regions with station and event context:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Collection
 import math
 
 import matplotlib.pyplot as plt
@@ -203,7 +203,173 @@ def plot_geojson_polygons_map(
     )
 
 
-def _plot_feature(ax: plt.Axes, geometry: object, *, color: object) -> None:
+def plot_geojson_region_type_map(
+    geojson_path: str | Path,
+    output_path: str | Path | None = None,
+    *,
+    selector: object = "all",
+    exclude_region_names: Collection[str] | None = None,
+    add_basemap: bool = True,
+    basemap_source: str = "Esri.WorldImagery",
+    basemap_kwargs: dict[str, Any] | None = None,
+    region_type_key: str = "region_type",
+    region_type_colors: dict[str, str] | None = None,
+    label_polygons: bool = True,
+    label_fontsize: float = 7.0,
+    usc_label_fontsize: float = 9.0,
+    usc_coordinates: tuple[float, float] = (-118.2851, 34.0224),
+    showfig: bool | None = None,
+    savefig: bool | None = None,
+    outpath: str | Path | None = None,
+    write_sidecar: bool = False,
+    sidecar_rows: int | None = None,
+    sidecar_dir: str | Path | None = None,
+) -> plt.Figure:
+    """Plot GeoJSON regions colored by categorical region type.
+
+    Only the polygons and their region-name labels are drawn. In particular,
+    this helper does not add stations, events, a title, a legend, or axis
+    labels, making it suitable for a clean region reference map.
+
+    ``region_type`` is read from each feature's properties by default. If it
+    is absent, ``mapped_region_type`` is used, then ``"Unknown"``.
+    """
+
+    features = select_geojson_polygons(load_geojson_polygons(geojson_path), selector)
+    excluded = {str(value).strip().casefold() for value in (exclude_region_names or ())}
+    if excluded:
+        features = [feature for feature in features if str(feature.name).strip().casefold() not in excluded]
+    if not features:
+        raise ValueError("No GeoJSON polygons were selected.")
+    types = [_feature_region_type(feature, region_type_key) for feature in features]
+    palette = _region_type_palette(types, region_type_colors)
+    fig, ax = plt.subplots(figsize=(12.0, 6.4), dpi=180, constrained_layout=False)
+    for feature, region_type in zip(features, types):
+        _plot_feature(ax, feature.geometry, color=palette[region_type], alpha=0.42)
+
+    _set_bounds(ax, features, stations_df=None, events_df=None)
+    if add_basemap:
+        add_contextily_basemap(ax, crs="EPSG:4326", primary_source=basemap_source, **dict(basemap_kwargs or {}))
+    usc_lon, usc_lat = usc_coordinates
+    ax.scatter(
+        [usc_lon],
+        [usc_lat],
+        s=150,
+        marker="*",
+        facecolor="#D62728",
+        edgecolor="black",
+        linewidth=0.8,
+        zorder=20,
+    )
+    label_specs: list[tuple[float, float, str, tuple[tuple[float, float], ...], float, bool]] = [
+        (
+            float(usc_lon),
+            float(usc_lat),
+            "USC",
+            ((10.0, 10.0), (10.0, -16.0), (-18.0, 10.0), (-18.0, -16.0)),
+            usc_label_fontsize,
+            True,
+        )
+    ]
+    if label_polygons:
+        for feature in features:
+            point = feature.geometry.representative_point()
+            label_specs.append((float(point.x), float(point.y), _display_name(feature.name), (), label_fontsize, False))
+    _place_nonoverlapping_labels(ax, label_specs)
+    ax.set_xlabel("")
+    ax.set_ylabel("")
+    ax.set_title("")
+    ax.grid(False)
+    fig.tight_layout()
+    sidecar_df = _feature_sidecar_rows(features)
+    sidecar_df["region_type"] = types
+    return finish_figure_with_sidecar(
+        fig,
+        output_path,
+        outpath=outpath,
+        showfig=showfig,
+        savefig=savefig,
+        bbox_inches="tight",
+        sidecar_df=sidecar_df,
+        write_sidecar=write_sidecar,
+        sidecar_rows=sidecar_rows,
+        sidecar_dir=sidecar_dir,
+    )
+
+
+def _place_nonoverlapping_labels(
+    ax: plt.Axes,
+    label_specs: list[tuple[float, float, str, tuple[tuple[float, float], ...], float, bool]],
+) -> None:
+    """Place map labels with display-space collision avoidance.
+
+    Labels are tried at their anchor point and then at a small set of point
+    offsets. If every candidate overlaps an earlier label, the candidate with
+    the least overlap is retained so dense maps remain fully labeled.
+    """
+
+    if not label_specs:
+        return
+    renderer = ax.figure.canvas.get_renderer()
+    placed: list[Any] = []
+    default_offsets = (
+        (0.0, 0.0),
+        (0.0, 20.0),
+        (0.0, -20.0),
+        (28.0, 0.0),
+        (-28.0, 0.0),
+        (24.0, 18.0),
+        (-24.0, 18.0),
+        (24.0, -18.0),
+        (-24.0, -18.0),
+        (42.0, 0.0),
+        (-42.0, 0.0),
+    )
+    for x, y, text, preferred_offsets, fontsize, bold in label_specs:
+        offsets = preferred_offsets or default_offsets
+        best_artist: Any = None
+        best_score = float("inf")
+        for offset in offsets:
+            artist = ax.annotate(
+                text,
+                xy=(x, y),
+                xytext=offset,
+                textcoords="offset points",
+                ha="center",
+                va="center",
+                fontsize=fontsize,
+                color="black",
+                bbox={"boxstyle": "round,pad=0.22", "facecolor": "white", "edgecolor": "none", "alpha": 0.72},
+                fontweight="bold" if bold else "normal",
+                zorder=20 if bold else 11,
+            )
+            bbox = artist.get_window_extent(renderer=renderer).expanded(1.02, 1.08)
+            overlaps = [_bbox_overlap_area(bbox, other.get_window_extent(renderer=renderer)) for other in placed]
+            score = float(sum(overlaps))
+            if score < best_score:
+                if best_artist is not None:
+                    best_artist.remove()
+                best_artist = artist
+                best_score = score
+            else:
+                artist.remove()
+            if score == 0.0:
+                break
+        if best_artist is not None:
+            placed.append(best_artist)
+
+
+def _bbox_overlap_area(left: Any, right: Any) -> float:
+    """Return the pixel-area overlap between two Matplotlib bounding boxes."""
+
+    x0 = max(float(left.x0), float(right.x0))
+    y0 = max(float(left.y0), float(right.y0))
+    x1 = min(float(left.x1), float(right.x1))
+    y1 = min(float(left.y1), float(right.y1))
+    return max(0.0, x1 - x0) * max(0.0, y1 - y0)
+
+
+def _plot_feature(ax: plt.Axes, geometry: object, *, color: object, alpha: float = 0.28) -> None:
     """Plot one Polygon or MultiPolygon geometry on ``ax``."""
 
     geoms = geometry.geoms if hasattr(geometry, "geoms") else [geometry]
@@ -211,7 +377,7 @@ def _plot_feature(ax: plt.Axes, geometry: object, *, color: object) -> None:
         if not hasattr(geom, "exterior"):
             continue
         x, y = geom.exterior.xy
-        ax.fill(x, y, facecolor=color, edgecolor="#202020", linewidth=1.1, alpha=0.28, zorder=3)
+        ax.fill(x, y, facecolor=color, edgecolor="#202020", linewidth=1.1, alpha=alpha, zorder=3)
         ax.plot(x, y, color="#202020", linewidth=1.0, alpha=0.9, zorder=4)
         for interior in getattr(geom, "interiors", []):
             hx, hy = interior.xy
@@ -226,6 +392,33 @@ def _region_colors(count: int) -> np.ndarray:
     if count <= 20:
         return plt.get_cmap("tab20")(np.arange(count) % 20)
     return plt.get_cmap("hsv")(np.linspace(0.0, 1.0, count, endpoint=False))
+
+
+def _feature_region_type(feature: object, key: str) -> str:
+    """Resolve and normalize one feature's categorical region type."""
+
+    properties = getattr(feature, "properties", {})
+    value = properties.get(key) or properties.get("mapped_region_type") or "Unknown"
+    return str(value).strip() or "Unknown"
+
+
+def _region_type_palette(types: list[str], overrides: dict[str, str] | None) -> dict[str, str]:
+    """Return a stable palette keyed by sorted region types."""
+
+    defaults = {
+        "Basin": "#E69F00",
+        "Hills": "#56B4E9",
+        "Mountains": "#009E73",
+        "Other": "#CC79A7",
+        "Valley": "#F0E442",
+        "Unknown": "#999999",
+    }
+    palette = {key: defaults.get(key, color) for key, color in defaults.items()}
+    for index, key in enumerate(sorted(set(types))):
+        palette.setdefault(key, plt.get_cmap("tab10")(index % 10))
+    if overrides:
+        palette.update({str(key): value for key, value in overrides.items()})
+    return {key: palette[key] for key in set(types)}
 
 
 def _resolve_xy(df: pd.DataFrame, *, lon_candidates: list[str], lat_candidates: list[str], label: str) -> tuple[str, str]:
@@ -307,4 +500,4 @@ def _feature_sidecar_rows(features: list[object]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-__all__ = ["plot_geojson_polygons_map"]
+__all__ = ["plot_geojson_polygons_map", "plot_geojson_region_type_map"]

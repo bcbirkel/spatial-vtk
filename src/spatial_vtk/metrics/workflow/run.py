@@ -93,6 +93,8 @@ class _LoadedSide:
     data: np.ndarray
     dt: float
     valid_mask: np.ndarray | None = None
+    start_epoch_s: float = np.nan
+    source_start_epoch_s: float = np.nan
 
 
 def run_metric_tasks(
@@ -465,8 +467,8 @@ def _calculate_phasenet_cycle_pair_metric(
         observed.data,
         synthetic.data,
         dt,
-        task.obs_p_pick_rel_s,
-        task.syn_p_pick_rel_s,
+        _aligned_pick_rel_s(task.obs_p_pick_abs, task.obs_p_pick_rel_s, observed),
+        _aligned_pick_rel_s(task.syn_p_pick_abs, task.syn_p_pick_rel_s, synthetic),
         period_min_s=task.period_min_s,
         period_max_s=task.period_max_s,
         obs_valid_mask=observed.valid_mask,
@@ -503,6 +505,37 @@ def _uses_phasenet_cycle_delay(delay_method: str) -> bool:
 
     token = str(delay_method or "").strip().lower().replace("-", "_")
     return token in {"phasenet", "phasenet_cycle", "phasenet_cycle_corrected", "cycle_corrected_phasenet"}
+
+
+def _aligned_pick_rel_s(pick_abs: object, pick_rel_s: float, side: _LoadedSide) -> float:
+    """Return a pick time relative to an aligned side's current sample grid."""
+
+    pick_epoch = _timestamp_epoch_s(pick_abs)
+    if np.isfinite(pick_epoch) and np.isfinite(side.start_epoch_s):
+        return float(pick_epoch - float(side.start_epoch_s))
+    try:
+        rel = float(pick_rel_s)
+    except Exception:
+        return np.nan
+    if (
+        np.isfinite(rel)
+        and np.isfinite(side.start_epoch_s)
+        and np.isfinite(side.source_start_epoch_s)
+    ):
+        return float(rel - (float(side.start_epoch_s) - float(side.source_start_epoch_s)))
+    return rel if np.isfinite(rel) else np.nan
+
+
+def _timestamp_epoch_s(value: object) -> float:
+    """Return a UTC epoch timestamp for a trace or pick time value."""
+
+    text = str(value or "").strip()
+    if not text:
+        return np.nan
+    parsed = pd.to_datetime(text, utc=True, errors="coerce")
+    if pd.isna(parsed):
+        return np.nan
+    return float(parsed.timestamp())
 
 
 def _calculate_trace_metric(metric: str, data: np.ndarray | None, dt: float, period_min_s: float | None, ok: bool) -> float:
@@ -602,14 +635,20 @@ def _load_and_prepare_side(
                 filter_order=filter_order or 4,
             ),
         )
-        side = _LoadedSide(processed.data, processed.dt, _processing_valid_mask(processed.data.size, lowpass_hz=lowpass_hz, resample_hz=resample_hz))
+        side = _LoadedSide(
+            processed.data,
+            processed.dt,
+            _processing_valid_mask(processed.data.size, lowpass_hz=lowpass_hz, resample_hz=resample_hz),
+            side.start_epoch_s,
+            side.source_start_epoch_s,
+        )
     if period_min_s is None or period_max_s is None:
         return side
     low_hz = 1.0 / float(period_max_s)
     high_hz = 1.0 / float(period_min_s)
     bandpassed = bandpass_with_metadata(side.data, side.dt, low_hz, high_hz)
     valid_mask = _combine_valid_masks(side.valid_mask, bandpassed.valid_mask)
-    return _LoadedSide(bandpassed.data, side.dt, valid_mask)
+    return _LoadedSide(bandpassed.data, side.dt, valid_mask, side.start_epoch_s, side.source_start_epoch_s)
 
 
 def _load_component_samples(path: str, station: str, component: str, *, waveform_cache: dict[str, Any] | None = None) -> _LoadedSide:
@@ -665,7 +704,8 @@ def _load_component_samples(path: str, station: str, component: str, *, waveform
     samples = _trace_data(selected)
     if samples.size == 0:
         raise ValueError(f"Waveform file contains no samples: {path}")
-    return _LoadedSide(samples, _trace_dt(selected), np.ones(samples.size, dtype=bool))
+    start_epoch_s = _trace_start_epoch_s(selected)
+    return _LoadedSide(samples, _trace_dt(selected), np.ones(samples.size, dtype=bool), start_epoch_s, start_epoch_s)
 
 
 def _processing_valid_mask(sample_count: int, *, lowpass_hz: float | None = None, resample_hz: float | None = None) -> np.ndarray:
@@ -708,7 +748,7 @@ def _apply_qc_valid_window(side: _LoadedSide | None, qc_row: dict[str, Any] | No
         return side
     mask = np.zeros(side.data.size, dtype=bool)
     mask[start:end] = True
-    return _LoadedSide(side.data, side.dt, _combine_valid_masks(side.valid_mask, mask))
+    return _LoadedSide(side.data, side.dt, _combine_valid_masks(side.valid_mask, mask), side.start_epoch_s, side.source_start_epoch_s)
 
 
 def _qc_valid_sample_bounds(qc_row: dict[str, Any], sample_count: int, dt: float) -> tuple[int | None, int | None]:
@@ -759,14 +799,17 @@ def _side_available(side: _LoadedSide | None) -> bool:
 def _trim_pair_to_common_valid(observed: _LoadedSide, synthetic: _LoadedSide) -> tuple[np.ndarray, np.ndarray]:
     """Return observed/synthetic valid samples trimmed to a common length."""
 
-    obs = _valid_data(observed)
-    syn = _valid_data(synthetic)
-    if obs is None or syn is None:
-        return np.asarray([], dtype=float), np.asarray([], dtype=float)
+    obs = np.asarray(observed.data, dtype=float)
+    syn = np.asarray(synthetic.data, dtype=float)
     count = min(obs.size, syn.size)
     if count <= 0:
         return obs[:0], syn[:0]
-    return obs[:count], syn[:count]
+    obs = obs[:count]
+    syn = syn[:count]
+    obs_mask = _mask_for_side(observed, count)
+    syn_mask = _mask_for_side(synthetic, count)
+    valid = obs_mask & syn_mask & np.isfinite(obs) & np.isfinite(syn)
+    return obs[valid], syn[valid]
 
 
 def _align_pair_sample_intervals(observed: _LoadedSide, synthetic: _LoadedSide) -> tuple[_LoadedSide, _LoadedSide, float]:
@@ -775,11 +818,15 @@ def _align_pair_sample_intervals(observed: _LoadedSide, synthetic: _LoadedSide) 
     if not np.isfinite(observed.dt) or observed.dt <= 0.0 or not np.isfinite(synthetic.dt) or synthetic.dt <= 0.0:
         raise ValueError("Pair-only metrics require observed and synthetic traces with positive sample intervals.")
     target_dt = max(float(observed.dt), float(synthetic.dt))
-    return (
-        _resample_side_to_dt(observed, target_dt),
-        _resample_side_to_dt(synthetic, target_dt),
-        target_dt,
-    )
+    resampled_observed = _resample_side_to_dt(observed, target_dt)
+    resampled_synthetic = _resample_side_to_dt(synthetic, target_dt)
+    if np.isfinite(resampled_observed.start_epoch_s) and np.isfinite(resampled_synthetic.start_epoch_s):
+        resampled_observed, resampled_synthetic = _align_sides_to_common_absolute_window(
+            resampled_observed,
+            resampled_synthetic,
+            target_dt,
+        )
+    return (resampled_observed, resampled_synthetic, target_dt)
 
 
 def _resample_side_to_dt(side: _LoadedSide, target_dt: float) -> _LoadedSide:
@@ -796,7 +843,61 @@ def _resample_side_to_dt(side: _LoadedSide, target_dt: float) -> _LoadedSide:
         WaveformPreprocessing(resample_hz=target_hz),
     )
     valid_mask = _resample_valid_mask(side.valid_mask, side.dt, processed.data.size, processed.dt)
-    return _LoadedSide(processed.data, processed.dt, valid_mask)
+    return _LoadedSide(processed.data, processed.dt, valid_mask, side.start_epoch_s, side.source_start_epoch_s)
+
+
+def _align_sides_to_common_absolute_window(
+    observed: _LoadedSide,
+    synthetic: _LoadedSide,
+    target_dt: float,
+) -> tuple[_LoadedSide, _LoadedSide]:
+    """Resample two sides onto their shared absolute-time overlap."""
+
+    start = max(float(observed.start_epoch_s), float(synthetic.start_epoch_s))
+    obs_end = _side_end_epoch_s(observed)
+    syn_end = _side_end_epoch_s(synthetic)
+    end = min(obs_end, syn_end)
+    if not np.isfinite(start) or not np.isfinite(end) or end <= start:
+        raise ValueError("Observed and synthetic traces do not share an absolute-time overlap.")
+    count = int(np.floor((end - start) / float(target_dt))) + 1
+    if count < 3:
+        raise ValueError("Observed and synthetic traces share fewer than three samples after absolute-time alignment.")
+    aligned_observed = _resample_side_to_absolute_grid(observed, start, count, target_dt)
+    aligned_synthetic = _resample_side_to_absolute_grid(synthetic, start, count, target_dt)
+    return aligned_observed, aligned_synthetic
+
+
+def _side_end_epoch_s(side: _LoadedSide) -> float:
+    """Return the absolute epoch of the final sample for one side."""
+
+    if not np.isfinite(side.start_epoch_s) or side.data.size == 0:
+        return np.nan
+    return float(side.start_epoch_s) + max(0, int(side.data.size) - 1) * float(side.dt)
+
+
+def _resample_side_to_absolute_grid(side: _LoadedSide, start_epoch_s: float, count: int, dt: float) -> _LoadedSide:
+    """Sample one side onto an absolute-time grid."""
+
+    source_t = float(side.start_epoch_s) + np.arange(side.data.size, dtype=float) * float(side.dt)
+    target_t = float(start_epoch_s) + np.arange(int(count), dtype=float) * float(dt)
+    data = np.interp(target_t, source_t, np.asarray(side.data, dtype=float), left=np.nan, right=np.nan)
+    source_mask = _mask_for_side(side, side.data.size)
+    valid_mask = np.interp(target_t, source_t, source_mask.astype(float), left=0.0, right=0.0) >= 0.999
+    valid_mask &= np.isfinite(data)
+    return _LoadedSide(data, float(dt), valid_mask, float(start_epoch_s), side.source_start_epoch_s)
+
+
+def _mask_for_side(side: _LoadedSide, count: int) -> np.ndarray:
+    """Return a validity mask for one side with the requested length."""
+
+    if side.valid_mask is None:
+        return np.ones(int(count), dtype=bool)
+    mask = np.asarray(side.valid_mask, dtype=bool)
+    if mask.size >= count:
+        return mask[:count].copy()
+    out = np.zeros(int(count), dtype=bool)
+    out[: mask.size] = mask
+    return out
 
 
 def _resample_valid_mask(mask: np.ndarray | None, source_dt: float, target_count: int, target_dt: float) -> np.ndarray | None:
@@ -1002,6 +1103,24 @@ def _trace_dt(trace: Any) -> float:
         if np.isfinite(value) and value > 0.0:
             return 1.0 / value
     raise ValueError("Loaded trace is missing a positive delta or sampling_rate.")
+
+
+def _trace_start_epoch_s(trace: Any) -> float:
+    """Return trace start time as epoch seconds when available."""
+
+    stats = trace.get("stats", {}) if isinstance(trace, dict) else getattr(trace, "stats", {})
+    value = _stat_value(stats, "starttime", None)
+    if value in (None, ""):
+        return np.nan
+    try:
+        timestamp = getattr(value, "timestamp")
+        if callable(timestamp):
+            numeric = float(timestamp())
+        else:
+            numeric = float(timestamp)
+        return numeric if np.isfinite(numeric) else np.nan
+    except Exception:
+        return _timestamp_epoch_s(value)
 
 
 def _trace_component(trace: Any) -> str:

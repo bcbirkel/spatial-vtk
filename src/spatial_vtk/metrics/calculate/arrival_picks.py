@@ -24,7 +24,11 @@ REQUIRED_PICK_COLUMNS = (
     "probability",
     "method",
 )
-OPTIONAL_PICK_COLUMNS = ("source",)
+# ``failure_reason`` is deliberately public rather than checkpoint-only: a
+# no-pick result is an auditable picker outcome, not missing data.  Keeping it
+# in the catalog prevents resumed workflows and downstream canonical tables
+# from confusing a rejected/absent pick with an unprocessed trace.
+OPTIONAL_PICK_COLUMNS = ("source", "failure_reason")
 
 PHASENET_INSTALL_MESSAGE = (
     "PhaseNet is the default arrival picker for spatial-vtk, but no PhaseNet "

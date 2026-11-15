@@ -31,3 +31,8 @@ inputs/basemaps/
 /data/examples/example_five_event_subset/synthetics/
 /data/examples/example_five_event_subset/processed/
 /data/examples/example_five_event_subset/metadata/selected_event_stations_lowpass_1hz.csv
+# Curated review exports generated from outputs/.
+/figures/
+# Local render exports (animations/PDF atlases) and QGIS project files.
+/output/
+*.qgz

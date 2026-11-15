@@ -20,6 +20,15 @@ tables:
   qc_inventory_overlap:
     filename: qc_inventory_overlap.parquet
     description: QC inventory restricted to overlapping observed/synthetic event-station records
+  qc_inventory_canonical_model_aware:
+    filename: qc_inventory_canonical_model_aware.parquet
+    description: Model-aware paired QC inventory used by canonical metrics consolidation
+  source_manifest_canonical_model_aware:
+    filename: source_manifest_canonical_model_aware.parquet
+    description: Observed-supported physical source availability manifest for canonical metrics
+  metrics_rerun_ledger:
+    filename: metrics_rerun_ledger.parquet
+    description: Per-metric canonical QC, picker, and metric rerun classification ledger
   comparison_eligible_records:
     filename: comparison_eligible_records.csv
     description: Comparison-eligible records
@@ -53,6 +62,9 @@ tables:
   metrics_enriched:
     filename: metrics_enriched.parquet
     description: Enriched metrics table
+  metrics_final_canonical_phasenet_cycle:
+    filename: metrics_final_canonical_phasenet_cycle.parquet
+    description: Authoritative model-aware final metrics with independent PhaseNet and cycle-corrected picks
   path_table:
     filename: path_table.parquet
     description: Station-event path table

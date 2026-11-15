@@ -615,3 +615,43 @@ def test_geojson_polygon_map_writes_layer_sidecar(tmp_path):
     assert {"polygon", "station", "event"} <= set(rows["_figure_layer"])
     assert metadata["plot_row_count"] == 3
     assert "geometry_wkt" in rows.columns
+
+
+def test_geojson_region_type_map_colors_by_type_and_excludes_names(tmp_path):
+    from spatial_vtk.spatial.map import plot_geojson_region_type_map
+
+    geojson = _write_geojson(
+        tmp_path / "typed_regions.geojson",
+        [
+            _feature("West Basin", Polygon([(-118.4, 34.0), (-118.0, 34.0), (-118.0, 34.4), (-118.4, 34.4)]), region_type="Basin"),
+            _feature("East Hills", Polygon([(-117.8, 34.0), (-117.4, 34.0), (-117.4, 34.4), (-117.8, 34.4)]), mapped_region_type="Hills"),
+            _feature("Untyped", Polygon([(-117.2, 34.0), (-116.9, 34.0), (-116.9, 34.3), (-117.2, 34.3)])),
+            _feature("Offshore", Polygon([(-119.0, 33.5), (-118.7, 33.5), (-118.7, 33.8), (-119.0, 33.8)]), region_type="Other"),
+        ],
+    )
+
+    output = plot_geojson_region_type_map(
+        geojson,
+        tmp_path / "region_types.png",
+        exclude_region_names=["offshore"],
+        add_basemap=False,
+        write_sidecar=True,
+    )
+
+    assert output.exists()
+    assert output.stat().st_size > 0
+    rows = pd.read_csv(tmp_path / "sidecars" / "region_types.csv")
+    by_name = dict(zip(rows["polygon_name"], rows["region_type"]))
+    assert by_name == {"West Basin": "Basin", "East Hills": "Hills", "Untyped": "Unknown"}
+
+
+def test_geojson_region_type_map_rejects_empty_selection(tmp_path):
+    from spatial_vtk.spatial.map import plot_geojson_region_type_map
+
+    geojson = _write_geojson(
+        tmp_path / "one_region.geojson",
+        [_feature("Only", Polygon([(-118.4, 34.0), (-118.0, 34.0), (-118.0, 34.4), (-118.4, 34.4)]))],
+    )
+
+    with pytest.raises(ValueError, match="No GeoJSON polygons"):
+        plot_geojson_region_type_map(geojson, tmp_path / "empty.png", exclude_region_names=["Only"], add_basemap=False)

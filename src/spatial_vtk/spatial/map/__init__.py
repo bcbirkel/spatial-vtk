@@ -30,6 +30,7 @@ _EXPORT_MODULES = {
     "add_contextily_basemap": "spatial_vtk.spatial.map.basemaps",
     "draw_static_basemap_fallback": "spatial_vtk.spatial.map.basemaps",
     "plot_geojson_polygons_map": "spatial_vtk.spatial.map.geojson",
+    "plot_geojson_region_type_map": "spatial_vtk.spatial.map.geojson",
     "plot_block_holdout_error_map": "spatial_vtk.spatial.map.correlation",
     "plot_block_holdout_summary": "spatial_vtk.spatial.map.correlation",
     "plot_cluster_map": "spatial_vtk.spatial.map.correlation",
