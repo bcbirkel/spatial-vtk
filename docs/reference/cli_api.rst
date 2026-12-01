@@ -37,6 +37,8 @@ Command Groups
      - Prepare and launch Streamlit dashboards.
    * - :doc:`svtk call <cli/call>`
      - Call any importable Spatial-VTK Python function.
+   * - :doc:`svtk gui <cli/gui>`
+     - Launch the Spatial-VTK workbench GUI in a web browser.
 
 Detailed Command Reference
 --------------------------
@@ -53,11 +55,12 @@ Detailed Command Reference
    cli/visualize
    cli/dashboard
    cli/call
+   cli/gui
 
 Plotting and Mapping Notes
 --------------------------
 
-Most plotting and mapping commands accept ``--input`` for the main table, ``--output`` for the figure path, and ``--kwargs key=value`` for function-specific settings such as ``value_col=ln_residual`` or ``title='Residuals by distance'``. Commands that need additional tables accept ``--table argument_name=path`` and, where available, convenience aliases such as ``--events`` or ``--stations``.
+Most plotting and mapping commands accept ``--input`` for the main table, ``--output`` for the figure path, and ``--kwargs key=value`` for function-specific settings such as ``value_col=log2_residual`` or ``title='Residuals by distance'``. Commands that need additional tables accept ``--table argument_name=path`` and, where available, convenience aliases such as ``--events`` or ``--stations``.
 
 Map commands also accept ``--config`` and ``--bounds`` so you can reuse named bounds from your project config. Basemaps are enabled by default for map figures; use ``--no-basemap`` only when you explicitly want a data-only map.
 

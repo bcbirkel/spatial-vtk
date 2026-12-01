@@ -56,8 +56,7 @@ svtk map spatial
 .. code-block:: bash
 
    svtk map spatial [-h]
-                        {list,block-holdout-error,cluster,corridor,event-residual,metric-by-model,model-improvement,pca-mode,redcap-cluster,residual-grid,score,station-bias,station-metric}
-                        ...
+                        {list,block-holdout-error,cluster,corridor,event-residual,metric-by-model,model-improvement,pca-mode,redcap-cluster,residual-grid,score,station-bias,station-metric} ...
 
 .. rubric:: Parameters
 

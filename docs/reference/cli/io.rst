@@ -22,8 +22,7 @@ Command Details
 .. code-block:: bash
 
    svtk io [-h]
-               {prepare-stations,prepare-events,master-stations,master-events,inventory,preprocess-waveforms}
-               ...
+               {prepare-stations,prepare-events,master-stations,master-events,inventory,preprocess-waveforms} ...
 
 .. rubric:: Parameters
 
@@ -49,9 +48,10 @@ svtk io inventory
 
 .. code-block:: bash
 
-   svtk io inventory [-h] --observed-root OBSERVED_ROOT --synthetic-root
-                         SYNTHETIC_ROOT --output OUTPUT [--suffix SUFFIX]
-                         [--relative-to RELATIVE_TO] [--no-sha256]
+   svtk io inventory [-h] --observed-root OBSERVED_ROOT
+                         --synthetic-root SYNTHETIC_ROOT --output OUTPUT
+                         [--suffix SUFFIX] [--relative-to RELATIVE_TO]
+                         [--no-sha256]
 
 .. rubric:: Parameters
 

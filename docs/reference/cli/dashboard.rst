@@ -86,9 +86,9 @@ svtk dashboard metrics
 
 .. code-block:: bash
 
-   svtk dashboard metrics [-h] --metrics-root METRICS_ROOT --summary-root
-                              SUMMARY_ROOT [--port PORT] [--address ADDRESS]
-                              [--show]
+   svtk dashboard metrics [-h] --metrics-root METRICS_ROOT
+                              --summary-root SUMMARY_ROOT [--port PORT]
+                              [--address ADDRESS] [--show]
 
 .. rubric:: Parameters
 

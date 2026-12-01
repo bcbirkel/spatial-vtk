@@ -16,3 +16,4 @@ Spatial-VTK so you can jump to the part of the package you are working with.
    api/metrics
    api/spatial
    api/visualize
+   api/gui

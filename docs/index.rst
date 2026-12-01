@@ -15,6 +15,7 @@ statistics, mapping, and dashboard preparation.
    phasenet
    data_formats
    configuration
+   workbench
    package_overview
    examples/index
    reference/index

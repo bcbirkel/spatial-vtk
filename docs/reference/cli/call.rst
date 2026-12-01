@@ -17,7 +17,7 @@ Command Details
 
    svtk call [-h] [--args [ARGS ...]] [--args-json ARGS_JSON]
                  [--kwargs [KWARGS ...]] [--kwargs-json KWARGS_JSON]
-                 [--output OUTPUT]
+                 [--table TABLE] [--output OUTPUT]
                  function
 
 .. rubric:: Parameters
@@ -54,6 +54,10 @@ Command Details
      - No
      - 
      - Value: ``kwargs_json``. JSON/YAML mapping of keyword arguments.
+   * - ``--table``
+     - No
+     - Repeatable
+     - Value: ``table``. Table keyword argument as argument_name=path (CSV/parquet). May be repeated.
    * - ``--output``
      - No
      - 

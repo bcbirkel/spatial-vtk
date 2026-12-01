@@ -223,6 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_visualize_commands(subparsers)
     _add_dashboard_commands(subparsers)
     _add_call_command(subparsers)
+    _add_gui_command(subparsers)
     return parser
 
 
@@ -487,7 +488,7 @@ def _add_figure_io_arguments(parser: argparse.ArgumentParser, spec: PlotCommand,
     if spec.primary_arg is not None:
         parser.add_argument("--input", required=True, help=f"Input CSV/parquet table for the {spec.primary_arg} argument.")
     parser.add_argument("--output", required=True, help="Output figure path.")
-    parser.add_argument("--table", action="append", default=(), help="Extra table as argument_name=path. May be repeated.")
+    parser.add_argument("--table", action="append", default=None, help="Extra table as argument_name=path. May be repeated.")
     parser.add_argument("--kwargs", nargs="*", default=(), help="Extra function keyword arguments as key=value.")
     parser.add_argument("--kwargs-json", default=None, help="Extra function keyword arguments as a JSON/YAML mapping.")
     for option in sorted((spec.table_aliases or {}).keys()):
@@ -509,8 +510,22 @@ def _add_call_command(subparsers: argparse._SubParsersAction[argparse.ArgumentPa
     call.add_argument("--args-json", default=None, help="JSON/YAML list of positional arguments.")
     call.add_argument("--kwargs", nargs="*", default=(), help="Keyword arguments as key=value, parsed as YAML values.")
     call.add_argument("--kwargs-json", default=None, help="JSON/YAML mapping of keyword arguments.")
+    call.add_argument("--table", action="append", default=None, help="Table keyword argument as argument_name=path (CSV/parquet). May be repeated.")
     call.add_argument("--output", default=None, help="Optional output path for DataFrame/dict/list results.")
     call.set_defaults(handler=_cmd_call)
+
+
+def _add_gui_command(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register the Spatial-VTK workbench GUI command."""
+
+    gui = subparsers.add_parser("gui", help="Launch the Spatial-VTK workbench GUI in a web browser.")
+    gui.add_argument("--workspace", default=".", help="Project folder the GUI reads from and writes to.")
+    gui.add_argument("--config", default=None, help="Optional Spatial-VTK config file to preselect.")
+    gui.add_argument("--port", type=int, default=8500, help="Streamlit server port.")
+    gui.add_argument("--address", default="127.0.0.1", help="Streamlit server address.")
+    gui.add_argument("--show", action="store_true", help="Open the GUI in a browser when supported.")
+    gui.add_argument("--wait", action="store_true", help="Keep this command running until the GUI server stops.")
+    gui.set_defaults(handler=_cmd_gui)
 
 
 def _cmd_config_find(args: argparse.Namespace) -> int:
@@ -858,6 +873,18 @@ def _cmd_registered_plot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_gui(args: argparse.Namespace) -> int:
+    """Run ``svtk gui``."""
+
+    from spatial_vtk.gui import launch_gui
+
+    process = launch_gui(workspace=args.workspace, config_path=args.config, server_address=args.address, server_port=args.port, show=args.show)
+    print(f"Spatial-VTK workbench running at http://{args.address}:{args.port} (pid {process.pid})")
+    if args.wait:
+        return int(process.wait() or 0)
+    return 0
+
+
 def _cmd_call(args: argparse.Namespace) -> int:
     """Run ``svtk call``."""
 
@@ -865,6 +892,8 @@ def _cmd_call(args: argparse.Namespace) -> int:
     positional = list(_parse_sequence(args.args_json)) if args.args_json else [_parse_value(item) for item in args.args]
     kwargs = dict(_parse_mapping(args.kwargs_json)) if args.kwargs_json else {}
     kwargs.update(_parse_key_values(args.kwargs))
+    for table_arg, table_path in _parse_table_arguments(getattr(args, "table", None) or ()):
+        kwargs[table_arg] = _read_table(table_path)
     result = function(*positional, **kwargs)
     if args.output:
         _write_result(result, args.output)
@@ -879,7 +908,7 @@ def _registered_plot_kwargs(args: argparse.Namespace, spec: PlotCommand) -> dict
     kwargs: dict[str, Any] = {"output_path": args.output}
     if spec.primary_arg is not None:
         kwargs[spec.primary_arg] = _read_table(args.input)
-    for table_arg, table_path in _parse_table_arguments(getattr(args, "table", ())):
+    for table_arg, table_path in _parse_table_arguments(getattr(args, "table", None) or ()):
         kwargs[table_arg] = _read_table(table_path)
     for option, table_arg in (spec.table_aliases or {}).items():
         value = getattr(args, option.replace("-", "_"), None)
@@ -1008,8 +1037,12 @@ def _write_result(result: Any, output: str | Path) -> None:
 
     path = Path(output).expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
+    table_parts = _table_parts(result)
     if isinstance(result, pd.DataFrame):
         _write_table(result, path)
+    elif table_parts and path.suffix.lower() in {".csv", ".parquet", ".pq"}:
+        for name, frame in table_parts.items():
+            _write_table(frame, path.with_name(f"{path.stem}_{name}{path.suffix}"))
     elif isinstance(result, (dict, list, tuple)):
         if path.suffix.lower() in {".yaml", ".yml"}:
             path.write_text(yaml.safe_dump(_jsonable(result), sort_keys=False), encoding="utf-8")
@@ -1025,6 +1058,22 @@ def _write_result(result: Any, output: str | Path) -> None:
     else:
         path.write_text(str(result), encoding="utf-8")
         print(path)
+
+
+def _table_parts(result: Any) -> dict[str, pd.DataFrame]:
+    """Return named DataFrames from a tuple/list/dataclass result, if all parts are tables."""
+
+    import dataclasses
+
+    if dataclasses.is_dataclass(result) and not isinstance(result, type):
+        parts = {item.name: getattr(result, item.name) for item in dataclasses.fields(result)}
+        frames = {name: value for name, value in parts.items() if isinstance(value, pd.DataFrame)}
+        return frames
+    if isinstance(result, (tuple, list)) and result and all(isinstance(item, pd.DataFrame) for item in result):
+        return {str(index + 1): item for index, item in enumerate(result)}
+    if isinstance(result, dict) and result and all(isinstance(item, pd.DataFrame) for item in result.values()):
+        return {str(key): item for key, item in result.items()}
+    return {}
 
 
 def _print_result(result: Any) -> None:

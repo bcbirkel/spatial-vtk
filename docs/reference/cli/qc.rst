@@ -8,6 +8,7 @@ Command Tree
 
 - :ref:`svtk qc <cli-svtk-qc>`
    - :ref:`svtk qc manual-queue <cli-svtk-qc-manual-queue>`
+   - :ref:`svtk qc slurm <cli-svtk-qc-slurm>`
 
 Command Details
 ---------------
@@ -16,7 +17,7 @@ Command Details
 
 .. code-block:: bash
 
-   svtk qc [-h] {manual-queue} ...
+   svtk qc [-h] {manual-queue,slurm} ...
 
 .. rubric:: Parameters
 
@@ -91,3 +92,60 @@ svtk qc manual-queue
      - No
      - 
      - Value: ``band``. Optional passband filter.
+
+.. _cli-svtk-qc-slurm:
+
+svtk qc slurm
+^^^^^^^^^^^^^
+
+.. rubric:: Usage
+
+.. code-block:: bash
+
+   svtk qc slurm [-h] --event-stations EVENT_STATIONS --output OUTPUT
+                     --config CONFIG [--run-scenario RUN_SCENARIO]
+                     [--trace-output TRACE_OUTPUT]
+                     [--inventory-output INVENTORY_OUTPUT] [--submit]
+
+.. rubric:: Parameters
+
+.. list-table::
+   :header-rows: 1
+   :widths: 26 13 14 47
+
+   * - Name
+     - Required
+     - Default / choices
+     - Description
+   * - ``-h``, ``--help``
+     - No
+     - 
+     - show this help message and exit
+   * - ``--event-stations``
+     - Yes
+     - 
+     - Value: ``event_stations``. Prepared event-station table.
+   * - ``--output``
+     - Yes
+     - 
+     - Value: ``output``. Output SLURM script path.
+   * - ``--config``
+     - Yes
+     - 
+     - Value: ``config``. Config file containing compute.slurm or qc.slurm settings.
+   * - ``--run-scenario``
+     - No
+     - 
+     - Value: ``run_scenario``. Apply one named run_scenarios overlay.
+   * - ``--trace-output``
+     - No
+     - 
+     - Value: ``trace_output``. Output waveform QC table path.
+   * - ``--inventory-output``
+     - No
+     - 
+     - Value: ``inventory_output``. Output metric QC inventory path.
+   * - ``--submit``
+     - No
+     - Flag
+     - Submit the script with sbatch after writing it.

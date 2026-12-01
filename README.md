@@ -33,6 +33,17 @@ The package imports as `spatial_vtk` and installs the `svtk` command:
     python -c "import spatial_vtk; print(spatial_vtk.__version__)"
     svtk --help
 
+### Workbench (GUI)
+
+Run the whole workflow from a browser. Every button builds the same `svtk`
+command, so results match the command line, and long steps can run in the
+background or be written out as SLURM scripts:
+
+    svtk gui --workspace path/to/project --show
+
+On a cluster, keep the default `127.0.0.1` address and use SSH port forwarding.
+See the [workbench guide](https://bcbirkel.github.io/spatial-vtk/workbench.html).
+
 ### Package Structure Overview
 
 - `spatial_vtk.io`: metadata preparation, input inventories, waveform

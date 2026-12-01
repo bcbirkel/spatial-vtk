@@ -1,6 +1,28 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Add ``svtk gui``, a browser workbench for the whole workflow. Every form
+  builds the matching ``svtk`` command, runs it as a background job or writes a
+  SLURM script, and shows the command so it can be reused. See :doc:`workbench`.
+* Add a Regions & corridors page for drawing polygons and buffered corridors
+  that save to GeoJSON the polygon and corridor helpers read directly.
+* Add ``svtk call --table name=path`` for DataFrame arguments, and write each
+  table of a multi-table result as ``<output>_<part>.csv``.
+* Keep the active config and the GOF scoring function per thread/session
+  (``use_config`` and ``scoring_function_context``) so concurrent dashboard or
+  workbench sessions no longer overwrite each other's settings.
+* Fix ``--table`` on plotting commands, which failed whenever it was given.
+* Use a local equal-distance projection for geology class assignment instead
+  of California Albers, so regions outside California are measured correctly.
+* Replace the CARTO basemap, which now requires an API key, with Esri Light
+  Gray; ``"Carto Light"`` still works as an alias.
+* Remove pandas ``inplace=True`` calls deprecated in pandas 3.1, and deprecate
+  the unused ``set_target_fs``.
+* Support Python 3.13.
+
 0.1.4 (2026-09-08)
 ---------------------
 

@@ -69,8 +69,7 @@ svtk visualize qc
 .. code-block:: bash
 
    svtk visualize qc [-h]
-                         {list,data-synthetic-availability,drop-cause-diagnostics,event-station-retention,post-qc-station-event-map,retention-summary,trace-inventory-samples}
-                         ...
+                         {list,data-synthetic-availability,drop-cause-diagnostics,event-station-retention,post-qc-station-event-map,retention-summary,trace-inventory-samples} ...
 
 .. rubric:: Parameters
 
@@ -171,8 +170,9 @@ svtk visualize qc drop-cause-diagnostics
 
 .. code-block:: bash
 
-   svtk visualize qc drop-cause-diagnostics [-h] --input INPUT --output
-                                                OUTPUT [--table TABLE]
+   svtk visualize qc drop-cause-diagnostics [-h] --input INPUT
+                                                --output OUTPUT
+                                                [--table TABLE]
                                                 [--kwargs [KWARGS ...]]
                                                 [--kwargs-json KWARGS_JSON]
                                                 [--config CONFIG]
@@ -245,8 +245,9 @@ svtk visualize qc event-station-retention
 
 .. code-block:: bash
 
-   svtk visualize qc event-station-retention [-h] --input INPUT --output
-                                                 OUTPUT [--table TABLE]
+   svtk visualize qc event-station-retention [-h] --input INPUT
+                                                 --output OUTPUT
+                                                 [--table TABLE]
                                                  [--kwargs [KWARGS ...]]
                                                  [--kwargs-json KWARGS_JSON]
                                                  [--config CONFIG]
@@ -345,8 +346,9 @@ svtk visualize qc post-qc-station-event-map
 
 .. code-block:: bash
 
-   svtk visualize qc post-qc-station-event-map [-h] --input INPUT --output
-                                                   OUTPUT [--table TABLE]
+   svtk visualize qc post-qc-station-event-map [-h] --input INPUT
+                                                   --output OUTPUT
+                                                   [--table TABLE]
                                                    [--kwargs [KWARGS ...]]
                                                    [--kwargs-json KWARGS_JSON]
                                                    [--config CONFIG]
@@ -492,8 +494,9 @@ svtk visualize qc trace-inventory-samples
 
 .. code-block:: bash
 
-   svtk visualize qc trace-inventory-samples [-h] --input INPUT --output
-                                                 OUTPUT [--table TABLE]
+   svtk visualize qc trace-inventory-samples [-h] --input INPUT
+                                                 --output OUTPUT
+                                                 [--table TABLE]
                                                  [--kwargs [KWARGS ...]]
                                                  [--kwargs-json KWARGS_JSON]
                                                  [--config CONFIG]
@@ -567,8 +570,7 @@ svtk visualize context
 .. code-block:: bash
 
    svtk visualize context [-h]
-                              {list,distance-amplitude-diagnostics,event-coverage,event-magnitude-map,event-trace-comparison,record-coverage,station-coverage,station-event-beachball,station-event-context,station-event-network,study-domain}
-                              ...
+                              {list,distance-amplitude-diagnostics,event-coverage,event-magnitude-map,event-trace-comparison,record-coverage,station-coverage,station-event-beachball,station-event-context,station-event-network,study-domain} ...
 
 .. rubric:: Parameters
 
@@ -664,8 +666,8 @@ svtk visualize context event-coverage
 
 .. code-block:: bash
 
-   svtk visualize context event-coverage [-h] --input INPUT --output
-                                             OUTPUT [--table TABLE]
+   svtk visualize context event-coverage [-h] --input INPUT
+                                             --output OUTPUT [--table TABLE]
                                              [--kwargs [KWARGS ...]]
                                              [--kwargs-json KWARGS_JSON]
                                              [--config CONFIG]
@@ -737,8 +739,9 @@ svtk visualize context event-magnitude-map
 
 .. code-block:: bash
 
-   svtk visualize context event-magnitude-map [-h] --input INPUT --output
-                                                  OUTPUT [--table TABLE]
+   svtk visualize context event-magnitude-map [-h] --input INPUT
+                                                  --output OUTPUT
+                                                  [--table TABLE]
                                                   [--kwargs [KWARGS ...]]
                                                   [--kwargs-json KWARGS_JSON]
                                                   [--config CONFIG]
@@ -912,8 +915,8 @@ svtk visualize context record-coverage
 
 .. code-block:: bash
 
-   svtk visualize context record-coverage [-h] --input INPUT --output
-                                              OUTPUT [--table TABLE]
+   svtk visualize context record-coverage [-h] --input INPUT
+                                              --output OUTPUT [--table TABLE]
                                               [--kwargs [KWARGS ...]]
                                               [--kwargs-json KWARGS_JSON]
                                               [--config CONFIG]
@@ -985,8 +988,8 @@ svtk visualize context station-coverage
 
 .. code-block:: bash
 
-   svtk visualize context station-coverage [-h] --input INPUT --output
-                                               OUTPUT [--table TABLE]
+   svtk visualize context station-coverage [-h] --input INPUT
+                                               --output OUTPUT [--table TABLE]
                                                [--kwargs [KWARGS ...]]
                                                [--kwargs-json KWARGS_JSON]
                                                [--config CONFIG]
@@ -1377,8 +1380,7 @@ svtk visualize waveforms
 .. code-block:: bash
 
    svtk visualize waveforms [-h]
-                                {list,event-radial-trace-section,observed-synthetic-record-section,record-section,station-event-waveform-map,waveform-overlay-matrix}
-                                ...
+                                {list,event-radial-trace-section,observed-synthetic-record-section,record-section,station-event-waveform-map,waveform-overlay-matrix} ...
 
 .. rubric:: Parameters
 
@@ -1575,8 +1577,8 @@ svtk visualize waveforms record-section
 
 .. code-block:: bash
 
-   svtk visualize waveforms record-section [-h] --input INPUT --output
-                                               OUTPUT [--table TABLE]
+   svtk visualize waveforms record-section [-h] --input INPUT
+                                               --output OUTPUT [--table TABLE]
                                                [--kwargs [KWARGS ...]]
                                                [--kwargs-json KWARGS_JSON]
                                                [--config CONFIG]

@@ -76,8 +76,7 @@ svtk plot metrics
 .. code-block:: bash
 
    svtk plot metrics [-h]
-                         {list,band-score-distribution,boxplot,example-metric-pairs,geology-boxplot,heatmap,metric-trend,model-metric-heatmap,period-spectra,period-spectrogram,phase-delay-vs-distance,psa-period-curve,residuals-vs-depth,residuals-vs-distance,scatterplot,score-trends,vs30-scatter,winner-heatmap}
-                         ...
+                         {list,band-score-distribution,boxplot,example-metric-pairs,geology-boxplot,heatmap,metric-trend,model-metric-heatmap,period-spectra,period-spectrogram,phase-delay-vs-distance,psa-period-curve,residuals-vs-depth,residuals-vs-distance,scatterplot,score-trends,vs30-scatter,winner-heatmap} ...
 
 .. rubric:: Parameters
 
@@ -103,8 +102,9 @@ svtk plot metrics band-score-distribution
 
 .. code-block:: bash
 
-   svtk plot metrics band-score-distribution [-h] --input INPUT --output
-                                                 OUTPUT [--table TABLE]
+   svtk plot metrics band-score-distribution [-h] --input INPUT
+                                                 --output OUTPUT
+                                                 [--table TABLE]
                                                  [--kwargs [KWARGS ...]]
                                                  [--kwargs-json KWARGS_JSON]
 
@@ -416,8 +416,8 @@ svtk plot metrics model-metric-heatmap
 
 .. code-block:: bash
 
-   svtk plot metrics model-metric-heatmap [-h] --input INPUT --output
-                                              OUTPUT [--table TABLE]
+   svtk plot metrics model-metric-heatmap [-h] --input INPUT
+                                              --output OUTPUT [--table TABLE]
                                               [--kwargs [KWARGS ...]]
                                               [--kwargs-json KWARGS_JSON]
 
@@ -563,8 +563,9 @@ svtk plot metrics phase-delay-vs-distance
 
 .. code-block:: bash
 
-   svtk plot metrics phase-delay-vs-distance [-h] --input INPUT --output
-                                                 OUTPUT [--table TABLE]
+   svtk plot metrics phase-delay-vs-distance [-h] --input INPUT
+                                                 --output OUTPUT
+                                                 [--table TABLE]
                                                  [--kwargs [KWARGS ...]]
                                                  [--kwargs-json KWARGS_JSON]
 
@@ -710,8 +711,8 @@ svtk plot metrics residuals-vs-distance
 
 .. code-block:: bash
 
-   svtk plot metrics residuals-vs-distance [-h] --input INPUT --output
-                                               OUTPUT [--table TABLE]
+   svtk plot metrics residuals-vs-distance [-h] --input INPUT
+                                               --output OUTPUT [--table TABLE]
                                                [--kwargs [KWARGS ...]]
                                                [--kwargs-json KWARGS_JSON]
 
@@ -953,8 +954,7 @@ svtk plot spatial
 .. code-block:: bash
 
    svtk plot spatial [-h]
-                         {list,azimuthal-residuals,block-holdout-scatter,cluster-feature-heatmap,cluster-solution-scores,correlogram,directional-correlogram,path-bin-summary,pattern-similarity,pca-explained-variance,pca-feature-loadings,polar-residuals,residual-correlation,semivariogram}
-                         ...
+                         {list,azimuthal-residuals,block-holdout-scatter,cluster-feature-heatmap,cluster-solution-scores,correlogram,directional-correlogram,path-bin-summary,pattern-similarity,pca-explained-variance,pca-feature-loadings,polar-residuals,residual-correlation,semivariogram} ...
 
 .. rubric:: Parameters
 
@@ -980,8 +980,8 @@ svtk plot spatial azimuthal-residuals
 
 .. code-block:: bash
 
-   svtk plot spatial azimuthal-residuals [-h] --input INPUT --output
-                                             OUTPUT [--table TABLE]
+   svtk plot spatial azimuthal-residuals [-h] --input INPUT
+                                             --output OUTPUT [--table TABLE]
                                              [--kwargs [KWARGS ...]]
                                              [--kwargs-json KWARGS_JSON]
 
@@ -1029,8 +1029,8 @@ svtk plot spatial block-holdout-scatter
 
 .. code-block:: bash
 
-   svtk plot spatial block-holdout-scatter [-h] --input INPUT --output
-                                               OUTPUT [--table TABLE]
+   svtk plot spatial block-holdout-scatter [-h] --input INPUT
+                                               --output OUTPUT [--table TABLE]
                                                [--kwargs [KWARGS ...]]
                                                [--kwargs-json KWARGS_JSON]
 
@@ -1078,8 +1078,9 @@ svtk plot spatial cluster-feature-heatmap
 
 .. code-block:: bash
 
-   svtk plot spatial cluster-feature-heatmap [-h] --input INPUT --output
-                                                 OUTPUT [--table TABLE]
+   svtk plot spatial cluster-feature-heatmap [-h] --input INPUT
+                                                 --output OUTPUT
+                                                 [--table TABLE]
                                                  [--kwargs [KWARGS ...]]
                                                  [--kwargs-json KWARGS_JSON]
 
@@ -1127,8 +1128,9 @@ svtk plot spatial cluster-solution-scores
 
 .. code-block:: bash
 
-   svtk plot spatial cluster-solution-scores [-h] --input INPUT --output
-                                                 OUTPUT [--table TABLE]
+   svtk plot spatial cluster-solution-scores [-h] --input INPUT
+                                                 --output OUTPUT
+                                                 [--table TABLE]
                                                  [--kwargs [KWARGS ...]]
                                                  [--kwargs-json KWARGS_JSON]
 
@@ -1224,8 +1226,9 @@ svtk plot spatial directional-correlogram
 
 .. code-block:: bash
 
-   svtk plot spatial directional-correlogram [-h] --input INPUT --output
-                                                 OUTPUT [--table TABLE]
+   svtk plot spatial directional-correlogram [-h] --input INPUT
+                                                 --output OUTPUT
+                                                 [--table TABLE]
                                                  [--kwargs [KWARGS ...]]
                                                  [--kwargs-json KWARGS_JSON]
                                                  [--fit FIT]
@@ -1402,8 +1405,9 @@ svtk plot spatial pca-explained-variance
 
 .. code-block:: bash
 
-   svtk plot spatial pca-explained-variance [-h] --input INPUT --output
-                                                OUTPUT [--table TABLE]
+   svtk plot spatial pca-explained-variance [-h] --input INPUT
+                                                --output OUTPUT
+                                                [--table TABLE]
                                                 [--kwargs [KWARGS ...]]
                                                 [--kwargs-json KWARGS_JSON]
 
@@ -1451,8 +1455,8 @@ svtk plot spatial pca-feature-loadings
 
 .. code-block:: bash
 
-   svtk plot spatial pca-feature-loadings [-h] --input INPUT --output
-                                              OUTPUT [--table TABLE]
+   svtk plot spatial pca-feature-loadings [-h] --input INPUT
+                                              --output OUTPUT [--table TABLE]
                                               [--kwargs [KWARGS ...]]
                                               [--kwargs-json KWARGS_JSON]
 
@@ -1549,8 +1553,8 @@ svtk plot spatial residual-correlation
 
 .. code-block:: bash
 
-   svtk plot spatial residual-correlation [-h] --input INPUT --output
-                                              OUTPUT [--table TABLE]
+   svtk plot spatial residual-correlation [-h] --input INPUT
+                                              --output OUTPUT [--table TABLE]
                                               [--kwargs [KWARGS ...]]
                                               [--kwargs-json KWARGS_JSON]
 
