@@ -16,13 +16,16 @@ Load a user config and resolve a configured path:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Mapping
+from typing import Any, Iterator, Mapping
 import json
 import os
 import re
+import threading
 
 import yaml
 
@@ -40,7 +43,12 @@ DEFAULT_CONFIG_FILENAMES = (
     "svtk.yml",
 )
 
+# Process-wide default, set by ``activate()`` on the main thread (CLI, scripts,
+# notebooks). Other threads -- such as each Streamlit session in a GUI server --
+# only change their own context-local value, so one user's config can never
+# become another user's active config.
 _ACTIVE_CONFIG: "SpatialVTKConfig | None" = None
+_CONTEXT_CONFIG: "ContextVar[SpatialVTKConfig | None]" = ContextVar("spatial_vtk_active_config", default=None)
 
 
 def active_config() -> "SpatialVTKConfig":
@@ -59,6 +67,9 @@ def active_config() -> "SpatialVTKConfig":
         Active or discovered config object.
     """
 
+    context_config = _CONTEXT_CONFIG.get()
+    if context_config is not None:
+        return context_config
     if _ACTIVE_CONFIG is not None:
         return _ACTIVE_CONFIG
     return SpatialVTKConfig.from_file()
@@ -68,7 +79,32 @@ def clear_active_config() -> None:
     """Clear the in-process active Spatial-VTK config."""
 
     global _ACTIVE_CONFIG
-    _ACTIVE_CONFIG = None
+    _CONTEXT_CONFIG.set(None)
+    if threading.current_thread() is threading.main_thread():
+        _ACTIVE_CONFIG = None
+
+
+@contextmanager
+def use_config(config: "SpatialVTKConfig") -> "Iterator[SpatialVTKConfig]":
+    """Make ``config`` active only inside a ``with`` block in this context.
+
+    Parameters
+    ----------
+    config
+        Config object to use for output resolution inside the block.
+
+    Returns
+    -------
+    Iterator[SpatialVTKConfig]
+        Context manager yielding ``config``; the previous context value is
+        restored on exit. The process-wide default is never changed.
+    """
+
+    token = _CONTEXT_CONFIG.set(config)
+    try:
+        yield config
+    finally:
+        _CONTEXT_CONFIG.reset(token)
 
 
 def find_config_file(explicit_path: str | Path | None = None, *, start_dir: str | Path | None = None) -> Path | None:
@@ -557,7 +593,9 @@ class SpatialVTKConfig:
         """
 
         global _ACTIVE_CONFIG
-        _ACTIVE_CONFIG = self
+        _CONTEXT_CONFIG.set(self)
+        if threading.current_thread() is threading.main_thread():
+            _ACTIVE_CONFIG = self
         return self
 
     @classmethod

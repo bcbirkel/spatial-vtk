@@ -184,7 +184,7 @@ bounds:
 
 def test_dashboard_maps_and_charts_render_html_and_figures():
     summaries = build_dashboard_summaries(_metric_rows(), hex_dist=10.0, hex_az=45.0)
-    station_map = build_station_folium_map(summaries["station_rollup"], value_col="med_log2_residual", basemap="Carto Light", marker_cluster=False)
+    station_map = build_station_folium_map(summaries["station_rollup"], value_col="med_log2_residual", basemap="Esri Light Gray", marker_cluster=False)
     event_map = build_event_folium_map(summaries["event_rollup"], value_col="med_anderson_2004_gof", basemap="Carto Light", marker_cluster=False)
     assert "leaflet" in station_map.get_root().render().lower()
     assert "leaflet" in event_map.get_root().render().lower()

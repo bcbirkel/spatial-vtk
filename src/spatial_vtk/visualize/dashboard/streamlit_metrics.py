@@ -10,7 +10,6 @@ helpers so the app stays thin and testable.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st

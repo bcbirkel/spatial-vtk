@@ -838,7 +838,7 @@ def _cmd_list_registered_plots(args: argparse.Namespace) -> int:
     """List available registered plotting commands."""
 
     for name, spec in sorted(args.registry.items()):
-        input_note = f" --input <table>" if spec.primary_arg is not None else ""
+        input_note = " --input <table>" if spec.primary_arg is not None else ""
         print(f"{name}{input_note} --output <path>  # {spec.help}")
     return 0
 

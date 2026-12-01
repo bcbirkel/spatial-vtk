@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 
 from spatial_vtk.config.labels import display_label, metric_display_name, model_display_name, value_column_display_name

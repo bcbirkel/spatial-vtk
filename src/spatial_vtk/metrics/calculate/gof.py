@@ -29,7 +29,11 @@ Compute one metrics bundle for aligned traces:
 
 from __future__ import annotations
 
-from typing import Dict, Iterable, Optional, Tuple
+from contextlib import contextmanager
+from contextvars import ContextVar
+import functools
+import inspect
+from typing import Callable, Dict, Iterable, Optional, Tuple
 import numpy as np
 
 try:
@@ -233,19 +237,53 @@ _SCORING_FUNCTIONS = {
     'anderson': _eval_score_anderson,
     'decay': _eval_score_decay,
 }
-_active_scoring_function = _SCORING_FUNCTIONS['decay'] # Default to decay
+# Process-wide default, changed only by ``set_scoring_function``.
+_default_scoring_function = _SCORING_FUNCTIONS['decay']  # Default to decay
+# Per-call override. ContextVars are private to each thread, so concurrent
+# callers (for example two Streamlit sessions in one server process) cannot
+# change each other's scoring function mid-calculation.
+_scoring_override: ContextVar[Optional[Callable[[float, float], float]]] = ContextVar(
+    "spatial_vtk_scoring_function", default=None
+)
 
-def set_scoring_function(name: str):
-    """Sets the active scoring function for the module for the current process."""
-    global _active_scoring_function
+
+def _resolve_scoring_function(name: str) -> Callable[[float, float], float]:
+    """Return the scoring callable registered under ``name``."""
     func = _SCORING_FUNCTIONS.get(name)
     if func is None:
         raise ValueError(f"Unknown scoring function: {name}. Available: {list(_SCORING_FUNCTIONS.keys())}")
-    _active_scoring_function = func
+    return func
+
+
+def set_scoring_function(name: str):
+    """Set the process-wide default scoring function.
+
+    ``compute_metrics_pair`` always uses its own ``scoring_function`` argument,
+    so this default only affects direct calls to lower-level score helpers.
+    """
+    global _default_scoring_function
+    _default_scoring_function = _resolve_scoring_function(name)
+
+
+@contextmanager
+def scoring_function_context(name: str):
+    """Use one scoring function for the duration of a ``with`` block.
+
+    The choice is local to the current thread/context and is restored on exit.
+    """
+    token = _scoring_override.set(_resolve_scoring_function(name))
+    try:
+        yield
+    finally:
+        _scoring_override.reset(token)
+
 
 def _eval_score(p1: float, p2: float) -> float:
-    """Dispatches to the currently active scoring function."""
-    return _active_scoring_function(p1, p2)
+    """Dispatches to the scoring function active in this context."""
+    func = _scoring_override.get()
+    if func is None:
+        func = _default_scoring_function
+    return func(p1, p2)
 
 def _cumtrapz_sq(y, dt):
     """Cumulative integral of y^2 via trapezoid rule, I[0]=0."""
@@ -1484,7 +1522,7 @@ def CAV(trace, dt: float, *, window: tuple[float, float] | None = None) -> float
 
 # ---------- Wrapper ----------
 
-def compute_metrics_pair(
+def _compute_metrics_pair_impl(
     acc_data,
     acc_syn,
     dt: float,
@@ -1510,7 +1548,6 @@ def compute_metrics_pair(
     arrival_window_* arguments are retained for API compatibility and are not
     used by the current whole-waveform C12P/C12S definition.
     """
-    set_scoring_function(scoring_function)
     _RMS_KEYS = ['obs_rms', 'syn_rms', 'rms_obs', 'rms_syn', 'rms_ratio']
     _PSA_EXPORT_KEYS = [f'PSA_T{p:.1f}' for p in PSA_EXPORT_PERIODS]
     if which is None:
@@ -1776,3 +1813,15 @@ def compute_metrics_pair(
 
     _attach_residual_columns(out)
     return out
+
+
+_COMPUTE_METRICS_PAIR_SIGNATURE = inspect.signature(_compute_metrics_pair_impl)
+
+
+@functools.wraps(_compute_metrics_pair_impl)
+def compute_metrics_pair(*args, **kwargs):
+    bound = _COMPUTE_METRICS_PAIR_SIGNATURE.bind(*args, **kwargs)
+    bound.apply_defaults()
+    with scoring_function_context(bound.arguments["scoring_function"]):
+        return _compute_metrics_pair_impl(*bound.args, **bound.kwargs)
+

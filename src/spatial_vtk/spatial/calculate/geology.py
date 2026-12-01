@@ -13,7 +13,7 @@ import pandas as pd
 from pyproj import Transformer
 from scipy.stats import kruskal
 from shapely.geometry import Point, shape
-from shapely.ops import transform
+import shapely
 
 from spatial_vtk.spatial.calculate._common import haversine_km, metric_label, metric_sort_key, normalize_passband
 from spatial_vtk.spatial.calculate.correlation import compute_global_morans_i
@@ -96,19 +96,25 @@ def add_station_geology_classes(
 ) -> pd.DataFrame:
     """Add target-region edge-zone and mapped-region labels to station rows."""
 
-    transformer = Transformer.from_crs("EPSG:4326", "EPSG:3310", always_xy=True)
+    # Measure edge distances in a local azimuthal-equidistant projection centred
+    # on the target region, so the edge buffer is in true kilometres anywhere in
+    # the world (the previous fixed California Albers CRS distorted distances
+    # for study areas outside California, such as Nepal).
+    centroid = target_region_geom.centroid
+    local_crs = f"+proj=aeqd +lat_0={float(centroid.y)} +lon_0={float(centroid.x)} +datum=WGS84 +units=m +no_defs"
+    transformer = Transformer.from_crs("EPSG:4326", local_crs, always_xy=True)
 
-    def project(x, y, z=None):
-        return transformer.transform(x, y)
+    def project(geom):
+        return shapely.transform(geom, lambda xy: np.column_stack(transformer.transform(xy[:, 0], xy[:, 1])))
 
-    target_projected = transform(project, target_region_geom)
+    target_projected = project(target_region_geom)
     station_coords = df[[lon_col, lat_col]].drop_duplicates().copy()
     classes: dict[tuple[float, float], tuple[str, float, str, str]] = {}
     for row in station_coords.itertuples(index=False):
         lon = float(getattr(row, lon_col))
         lat = float(getattr(row, lat_col))
         point_ll = Point(lon, lat)
-        point_projected = transform(project, point_ll)
+        point_projected = project(point_ll)
         inside_target = bool(target_region_geom.contains(point_ll) or target_region_geom.touches(point_ll))
         distance_km = float(target_projected.boundary.distance(point_projected) / 1000.0)
         if inside_target and distance_km >= edge_buffer_km:

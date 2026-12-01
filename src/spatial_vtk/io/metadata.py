@@ -184,8 +184,8 @@ def prepare_station_metadata(
     if "network" in out.columns:
         out["network"] = out["network"].astype(str).str.strip()
     out = _coerce_numeric(out, ["lat", "lon"])
-    out.dropna(subset=list(required), inplace=True)
-    out.drop_duplicates(subset=["station"], inplace=True)
+    out = out.dropna(subset=list(required))
+    out = out.drop_duplicates(subset=["station"])
     return out.reset_index(drop=True)
 
 
@@ -247,8 +247,8 @@ def prepare_event_metadata(
     if "event_id" in out.columns:
         out["event_id"] = out["event_id"].astype(str).str.strip()
     out = _coerce_numeric(out, ["event_lat", "event_lon", "magnitude", "depth_km"])
-    out.dropna(subset=list(required), inplace=True)
-    out.drop_duplicates(subset=["event_id"], inplace=True)
+    out = out.dropna(subset=list(required))
+    out = out.drop_duplicates(subset=["event_id"])
     return out.reset_index(drop=True)
 
 

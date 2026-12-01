@@ -166,7 +166,6 @@ def _set_geographic_aspect(ax: plt.Axes) -> None:
 def _plot_group_traces(ax: plt.Axes, subset: pd.DataFrame, trace_col: str, station_col: str, distance_col: str, dt_col: str, normalize: bool, *, title: str, time_limit_s: float | None) -> None:
     """Draw traces for one selected group."""
 
-    row_count = len(subset)
     for idx, (_, row) in enumerate(subset.iterrows()):
         y_position = idx
         data, dt = trace_to_array(row[trace_col], default_dt=float(row.get(dt_col, 1.0)))

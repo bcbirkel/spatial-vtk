@@ -90,7 +90,7 @@ def build_joint_metric_fingerprint(
             continue
         sub = station_df[["station", "lat", "lon", "mean_centered", "n_events"]].copy()
         sub["metric"] = str(metric_name)
-        sub.rename(columns={"mean_centered": "metric_mean_centered", "n_events": "metric_events"}, inplace=True)
+        sub = sub.rename(columns={"mean_centered": "metric_mean_centered", "n_events": "metric_events"})
         rows.append(sub)
     if not rows:
         return pd.DataFrame(columns=["station", "lat", "lon", "metrics_present"])
@@ -128,8 +128,8 @@ def summarize_joint_station_bias(joint_fingerprint_df: pd.DataFrame) -> pd.DataF
     out["sem_centered"] = out["std_centered"] / np.sqrt(out["n_events"].clip(lower=1))
     out["abs_mean_centered"] = np.abs(out["mean_centered"])
     out["bias_zscore"] = out["mean_centered"] / out["sem_centered"]
-    out.replace([np.inf, -np.inf], np.nan, inplace=True)
-    out.dropna(subset=["mean_centered"], inplace=True)
+    out = out.replace([np.inf, -np.inf], np.nan)
+    out = out.dropna(subset=["mean_centered"])
     return out.sort_values(["abs_mean_centered", "station"], ascending=[False, True])[columns]
 
 

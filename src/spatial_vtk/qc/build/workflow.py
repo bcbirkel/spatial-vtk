@@ -758,7 +758,7 @@ def build_post_qc_record_table(
         status["qc_status"] = np.where(status["is_pass"], "pass", "fail")
         out = out.merge(status[["event_id", "station", "qc_status"]], on=["event_id", "station"], how="left", suffixes=("", "_from_qc"))
         out["qc_status"] = out["qc_status_from_qc"].fillna(out["qc_status"])
-        out.drop(columns=["qc_status_from_qc"], inplace=True)
+        out = out.drop(columns=["qc_status_from_qc"])
     return out
 
 

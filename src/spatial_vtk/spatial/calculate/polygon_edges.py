@@ -19,7 +19,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Sequence
 import json
 import math
 import warnings
@@ -29,7 +28,7 @@ import pandas as pd
 from pyproj import CRS, Transformer
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, shape
 from shapely.geometry.base import BaseGeometry
-from shapely.ops import transform
+import shapely
 
 
 FEATURE_NAME_KEYS: tuple[str, ...] = (
@@ -302,7 +301,7 @@ def _local_shell(feature: PolygonFeature, shell_index: int) -> LocalShell:
     )
     to_projected = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
     to_lonlat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
-    shell_projected = transform(to_projected.transform, shell)
+    shell_projected = shapely.transform(shell, lambda xy: np.column_stack(to_projected.transform(xy[:, 0], xy[:, 1])))
     shell_outer_projected = Polygon(shell_projected.exterior)
     exterior_line = LineString(shell_outer_projected.exterior.coords)
     return LocalShell(

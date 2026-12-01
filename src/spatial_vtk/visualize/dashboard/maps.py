@@ -15,7 +15,12 @@ from spatial_vtk.visualize.figure_context import value_color_settings
 
 BASEMAPS: dict[str, dict[str, str]] = {
     "OpenStreetMap": {"tiles": "OpenStreetMap", "attr": ""},
-    "Carto Light": {"tiles": "CartoDB positron", "attr": ""},
+    # CartoDB tiles now need an API key, so the keyless Esri light-gray canvas
+    # replaces the former "Carto Light" option (kept as an alias below).
+    "Esri Light Gray": {
+        "tiles": "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        "attr": "Esri World Light Gray Base",
+    },
     "Esri Imagery": {
         "tiles": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
         "attr": "Esri World Imagery",
@@ -25,6 +30,7 @@ BASEMAPS: dict[str, dict[str, str]] = {
         "attr": "Esri World Terrain",
     },
 }
+BASEMAP_ALIASES: dict[str, str] = {"Carto Light": "Esri Light Gray"}
 
 
 def build_station_folium_map(
@@ -108,6 +114,7 @@ def _point_map(
     if max_markers and len(work) > int(max_markers):
         work = work.sort_values(value_col, key=lambda series: series.abs(), ascending=False, na_position="last").head(int(max_markers))
     center = _map_center(work, lat_col, lon_col)
+    basemap = BASEMAP_ALIASES.get(basemap, basemap)
     spec = BASEMAPS.get(basemap, BASEMAPS["Esri Imagery"])
     fmap = folium.Map(location=center, zoom_start=7, tiles=None, control_scale=True)
     folium.TileLayer(tiles=spec["tiles"], attr=spec.get("attr") or None, name=basemap, control=True).add_to(fmap)
@@ -205,4 +212,4 @@ def _add_geojson_overlays(fmap: Any, paths: list[str | Path] | None) -> None:
             folium.GeoJson(str(path), name=path.stem, style_function=lambda _feature: {"fillOpacity": 0.05, "weight": 2}).add_to(fmap)
 
 
-__all__ = ["BASEMAPS", "build_event_folium_map", "build_station_folium_map", "render_folium_html"]
+__all__ = ["BASEMAP_ALIASES", "BASEMAPS", "build_event_folium_map", "build_station_folium_map", "render_folium_html"]

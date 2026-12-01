@@ -20,7 +20,7 @@ from matplotlib.colors import BoundaryNorm, ListedColormap
 from matplotlib.ticker import MaxNLocator
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
-from spatial_vtk.config.labels import display_label, model_display_name, value_column_display_name
+from spatial_vtk.config.labels import display_label, value_column_display_name
 from spatial_vtk.spatial.map.basemaps import add_contextily_basemap
 from spatial_vtk.visualize.figure_context import add_below_axes_table, apply_figure_context, figure_context_text, value_color_settings
 from spatial_vtk.visualize.figure_io import finish_figure

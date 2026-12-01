@@ -17,7 +17,6 @@ Write standard downstream files:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 import pandas as pd
 

@@ -77,7 +77,7 @@ def normalize_metrics_table(
     out["model"] = out["model"].fillna(inferred_model).astype(str)
     out["band"] = out["band"].fillna("all").astype(str)
     out["component"] = out["component"].fillna("all").astype(str)
-    out.dropna(subset=["event_id", "station", "lat", "lon"], inplace=True)
+    out = out.dropna(subset=["event_id", "station", "lat", "lon"])
     out["event_id"] = out["event_id"].astype(str).str.strip()
     out["station"] = out["station"].astype(str).str.strip()
     out = out.loc[
@@ -227,7 +227,7 @@ def build_metric_field(
     out["metric"] = metric_name
     out["field_source"] = source
     out["field_value"] = as_float_series(out["field_value"])
-    out.dropna(subset=["field_value", "event_id", "station", "lat", "lon"], inplace=True)
+    out = out.dropna(subset=["field_value", "event_id", "station", "lat", "lon"])
     return out
 
 
@@ -301,7 +301,7 @@ def _build_long_metric_field(df: pd.DataFrame, metric: str, *, field_mode: str =
     )
     if token.lower() in {"all", "*"}:
         out["metric"] = "all"
-    out.dropna(subset=["field_value", "event_id", "station", "lat", "lon"], inplace=True)
+    out = out.dropna(subset=["field_value", "event_id", "station", "lat", "lon"])
     out["event_id"] = out["event_id"].astype(str).str.strip()
     out["station"] = out["station"].astype(str).str.strip()
     return out
@@ -482,9 +482,9 @@ def summarize_station_bias(
     station_df["sem_centered"] = station_df["std_centered"] / np.sqrt(station_df["n_events"].clip(lower=1))
     station_df["abs_mean_centered"] = np.abs(station_df["mean_centered"])
     station_df["bias_zscore"] = station_df["mean_centered"] / station_df["sem_centered"]
-    station_df.replace([np.inf, -np.inf], np.nan, inplace=True)
+    station_df = station_df.replace([np.inf, -np.inf], np.nan)
     station_df = station_df.loc[station_df["n_events"] >= int(min_events)].copy()
-    station_df.sort_values(["abs_mean_centered", "station"], ascending=[False, True], inplace=True)
+    station_df = station_df.sort_values(["abs_mean_centered", "station"], ascending=[False, True])
     return station_df[columns]
 
 
@@ -529,7 +529,7 @@ def build_station_feature_table(
         return pd.DataFrame(columns=[station_col, lat_col, lon_col])
     work = centered_df[required].copy()
     work[value_col] = as_float_series(work[value_col])
-    work.dropna(subset=[station_col, lat_col, lon_col, feature_id_col, value_col], inplace=True)
+    work = work.dropna(subset=[station_col, lat_col, lon_col, feature_id_col, value_col])
     if work.empty:
         return pd.DataFrame(columns=[station_col, lat_col, lon_col])
     features = (
@@ -568,7 +568,7 @@ def summarize_event_locations(field_df: pd.DataFrame) -> pd.DataFrame:
     event_df["event_magnitude"] = as_float_series(event_df["event_magnitude"])
     event_df["event_lat"] = as_float_series(event_df["event_lat"])
     event_df["event_lon"] = as_float_series(event_df["event_lon"])
-    event_df.dropna(subset=["event_id", "event_lat", "event_lon"], inplace=True)
+    event_df = event_df.dropna(subset=["event_id", "event_lat", "event_lon"])
     if event_df.empty:
         return pd.DataFrame(columns=columns)
 

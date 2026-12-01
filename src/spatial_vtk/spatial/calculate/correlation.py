@@ -288,7 +288,7 @@ def build_pair_summaries(
 
     for _event_id, sub in centered_df.groupby("event_id"):
         event_df = sub.drop_duplicates(subset=["station"]).copy()
-        event_df.dropna(subset=["field_centered", "field_z", "lat", "lon"], inplace=True)
+        event_df = event_df.dropna(subset=["field_centered", "field_z", "lat", "lon"])
         if len(event_df) < 3:
             continue
         if float(np.nanstd(event_df["field_centered"].to_numpy(dtype=float), ddof=1)) <= 0.0:
@@ -531,7 +531,7 @@ def predict_station_bias_idw(
     predicted = np.sum(weights * train_values[indices], axis=1) / np.sum(weights, axis=1)
     baseline = float(np.nanmean(train_values)) if np.isfinite(train_values).any() else 0.0
     out = test[["station", "lat", "lon", "n_events", "mean_centered"]].copy()
-    out.rename(columns={"mean_centered": "observed_mean_centered", "n_events": "holdout_n_events"}, inplace=True)
+    out = out.rename(columns={"mean_centered": "observed_mean_centered", "n_events": "holdout_n_events"})
     out["predicted_mean_centered"] = predicted
     out["baseline_prediction"] = baseline
     out["prediction_error"] = out["predicted_mean_centered"] - out["observed_mean_centered"]
@@ -611,5 +611,5 @@ def evaluate_spatial_block_holdouts(
     prediction_df = pd.concat(prediction_rows, ignore_index=True) if prediction_rows else pd.DataFrame()
     summary_df = pd.DataFrame(summary_rows)
     if not summary_df.empty:
-        summary_df.sort_values(["rmse", "block_id"], inplace=True)
+        summary_df = summary_df.sort_values(["rmse", "block_id"])
     return block_assignments, prediction_df, summary_df

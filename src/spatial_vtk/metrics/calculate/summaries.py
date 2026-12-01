@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -219,7 +218,7 @@ def build_station_residual_table(
     work[residual_col] = residual
     work[lon_col] = pd.to_numeric(work[lon_col], errors="coerce")
     work[lat_col] = pd.to_numeric(work[lat_col], errors="coerce")
-    work.dropna(subset=[station_col, lon_col, lat_col, residual_col], inplace=True)
+    work = work.dropna(subset=[station_col, lon_col, lat_col, residual_col])
     if work.empty:
         return None, None
     out = (

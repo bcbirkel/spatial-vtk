@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+import warnings
 
 DEFAULT_BANDS: dict[str, tuple[float, float]] = {
     "5-8s": (0.125, 0.2),
@@ -53,19 +54,30 @@ def set_bands(bands: Mapping[str, tuple[float, float]]) -> None:
 
 
 def set_target_fs(fs: float) -> None:
-    """Set the target sampling rate used by waveform helpers.
+    """Deprecated: no metric calculation reads ``TARGET_FS``.
+
+    Waveforms are resampled per metric task through ``waveform_resample_hz``
+    (``svtk metrics plan`` / the ``metrics`` config section), so changing this
+    module value never changed any result. The function now warns instead of
+    silently doing nothing, and will be removed in a future release.
 
     Parameters
     ----------
     fs
-        Sampling rate in Hz.
+        Sampling rate in Hz. Ignored apart from updating ``TARGET_FS``.
 
     Returns
     -------
     None
-        Updates the module-level ``TARGET_FS`` value.
+        Emits a ``DeprecationWarning``.
     """
 
+    warnings.warn(
+        "set_target_fs() has no effect on metric calculations; set waveform_resample_hz "
+        "on the metric plan or in the metrics config instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     global TARGET_FS
     TARGET_FS = float(fs)
 
