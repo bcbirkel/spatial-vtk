@@ -22,6 +22,11 @@ import pandas as pd
 
 import matplotlib
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import REPO_ROOT, repo_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import REPO_ROOT, repo_path
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from spatial_vtk.metrics.calculate.waveforms import bandpass_with_metadata
@@ -82,19 +87,19 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--outputs-root",
         type=Path,
-        default=Path("/project2/jvidale_1700/spatial-vtk/runs/outputs"),
+        default=repo_path("runs/outputs"),
         help="Large-run outputs root containing tables/metrics_long.parquet.",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/figures/user_requested_metric_group_diagnostics"),
+        default=repo_path("runs/outputs/figures/user_requested_metric_group_diagnostics"),
         help="Directory for generated figures and summaries.",
     )
     parser.add_argument(
         "--repo-root",
         type=Path,
-        default=Path("/project2/jvidale_1700/spatial-vtk"),
+        default=REPO_ROOT,
         help="Root used to resolve relative waveform paths.",
     )
     parser.add_argument("--waveforms-per-metric", type=int, default=30)

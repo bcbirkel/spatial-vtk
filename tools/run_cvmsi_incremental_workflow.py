@@ -24,22 +24,27 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import REPO_ROOT, scratch_path, site_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import REPO_ROOT, scratch_path, site_path
 
-DEFAULT_ROOT = Path("/project2/jvidale_1700/spatial-vtk")
-DEFAULT_OBS = Path("/project2/jvidale_1700/data/all_merged_gmprocess")
-DEFAULT_PYTHON = Path("/project2/jvidale_1700/miniforge3/envs/gmprocess/bin/python")
-DEFAULT_NATIVE_PHASENET_PYTHON = Path("/project2/jvidale_1700/miniforge3/envs/spatial-vtk/bin/python")
+
+DEFAULT_ROOT = REPO_ROOT
+DEFAULT_OBS = site_path("data/all_merged_gmprocess")
+DEFAULT_PYTHON = site_path("miniforge3/envs/gmprocess/bin/python")
+DEFAULT_NATIVE_PHASENET_PYTHON = site_path("miniforge3/envs/spatial-vtk/bin/python")
 MODEL_PRESETS = {
     "cvmsi": {
-        "raw": "/project2/jvidale_1700/Salvus_HPC/codebase/slurm_material_meshes/cvmsi_0.6x1.2_slurm_meshing/20260506_material_0.6x1.2/EVENTS",
-        "synthetic": "/project2/jvidale_1700/ValidationToolkit/_synthetic_inventory/converted/cvmsi_20260506_material_0p6x1p2_asdf",
+        "raw": str(site_path("Salvus_HPC/codebase/slurm_material_meshes/cvmsi_0.6x1.2_slurm_meshing/20260506_material_0.6x1.2/EVENTS")),
+        "synthetic": str(site_path("ValidationToolkit/_synthetic_inventory/converted/cvmsi_20260506_material_0p6x1p2_asdf")),
         "model": "cvmsi_20260506_material_0p6x1p2_asdf",
         "format": "asdf",
         "batch_prefix": "cvmsi_incremental",
     },
     "cvmh": {
-        "raw": "/project2/jvidale_1700/Salvus_HPC/codebase/slurm_material_meshes/cvmh_0.6x1.2_slurm_meshing/20260506_material_0.6x1.2/EVENTS",
-        "synthetic": "/project2/jvidale_1700/ValidationToolkit/_synthetic_inventory/converted/cvmh_20260506_material_0p6x1p2_mseed",
+        "raw": str(site_path("Salvus_HPC/codebase/slurm_material_meshes/cvmh_0.6x1.2_slurm_meshing/20260506_material_0.6x1.2/EVENTS")),
+        "synthetic": str(site_path("ValidationToolkit/_synthetic_inventory/converted/cvmh_20260506_material_0p6x1p2_mseed")),
         "model": "cvmh_20260506_material_0p6x1p2_mseed",
         "format": "asdf",
         "batch_prefix": "cvmh_incremental",
@@ -119,7 +124,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--phasenet-command", default=os.environ.get("SVTK_PHASENET_COMMAND", "python -m phasenet.predict"))
     parser.add_argument("--picker-backend", choices=("native2018", "cli"), default="native2018")
     parser.add_argument("--native-phasenet-python", type=Path, default=DEFAULT_NATIVE_PHASENET_PYTHON)
-    parser.add_argument("--native-phasenet-checkpoint-dir", type=Path, default=Path("/scratch2/birkel/phasenet2018_checkpoint"))
+    parser.add_argument("--native-phasenet-checkpoint-dir", type=Path, default=scratch_path("phasenet2018_checkpoint"))
     parser.add_argument("--native-phasenet-device", default="cuda")
     parser.add_argument("--phasenet-model-dir", type=Path, default=None)
     parser.add_argument("--phasenet-min-p-prob", type=float, default=0.1)

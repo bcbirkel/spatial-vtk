@@ -208,7 +208,7 @@ the large-run notebooks.
        ``preview_path_table()`` with the group path name for one table, or
        ``display_path_table_previews()`` for display-label mappings and bounded
        notebook previews. This keeps path-backed artifacts on the shared
-       bounded-preview path instead of ad hoc table reads in notebook cells.
+       bounded-preview path instead of notebook-local table reads in cells.
        Use ``figure_path()`` for figure artifacts that need configured
        directories but metric-specific filenames; pass ``stem_parts`` instead
        of constructing ``figure_dir / "name.png"`` in notebook cells.

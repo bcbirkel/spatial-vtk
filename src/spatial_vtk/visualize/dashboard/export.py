@@ -607,13 +607,33 @@ def build_dashboard_summaries_from_metric_dataset(
     }
 
 
+def _dashboard_part_sort_key(path: Path) -> tuple[str, int, str]:
+    """Order partition parts by write index within each partition directory.
+
+    The writer names chunks ``part.parquet``, ``part-000001.parquet``, ...;
+    plain lexical sorting would place ``part-000001`` before ``part`` and
+    reorder rows when a partition spans several chunks.
+    """
+
+    stem = path.stem
+    if stem == "part":
+        index = 0
+    else:
+        suffix = stem.removeprefix("part-")
+        index = int(suffix) if suffix.isdigit() else 10**9
+    return (str(path.parent), index, path.name)
+
+
 def _dashboard_metric_parquet_paths(root: Path) -> list[Path]:
     """Return recognized dashboard metric parquet files under ``root``."""
 
     direct = root / "metrics_long.parquet"
     if direct.exists():
         return [direct]
-    return sorted(path for path in root.glob("model=*/band=*/metric=*/part*.parquet") if path.is_file())
+    return sorted(
+        (path for path in root.glob("model=*/band=*/metric=*/part*.parquet") if path.is_file()),
+        key=_dashboard_part_sort_key,
+    )
 
 
 def _dashboard_partitioned_metric_path_groups(root: Path) -> list[list[Path]]:
@@ -621,7 +641,10 @@ def _dashboard_partitioned_metric_path_groups(root: Path) -> list[list[Path]]:
 
     if root.is_file() or (root / "metrics_long.parquet").exists():
         return []
-    paths = sorted(path for path in root.glob("model=*/band=*/metric=*/part*.parquet") if path.is_file())
+    paths = sorted(
+        (path for path in root.glob("model=*/band=*/metric=*/part*.parquet") if path.is_file()),
+        key=_dashboard_part_sort_key,
+    )
     groups: dict[Path, list[Path]] = {}
     for path in paths:
         groups.setdefault(path.parent, []).append(path)

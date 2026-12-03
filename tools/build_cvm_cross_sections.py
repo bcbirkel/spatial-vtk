@@ -20,23 +20,22 @@ from scipy.spatial import cKDTree
 from shapely.geometry import LineString, MultiLineString, MultiPolygon, Polygon, box, shape
 from shapely.ops import transform as shapely_transform, unary_union
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import repo_path, site_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import repo_path, site_path
 
-DEFAULT_GEOJSON = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/geospatial/regions_no_offshore.geojson")
-DEFAULT_OUTPUT_DIR = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/cvm_cross_sections")
+
+DEFAULT_GEOJSON = repo_path("runs/inputs/geospatial/regions_no_offshore.geojson")
+DEFAULT_OUTPUT_DIR = repo_path("runs/outputs/cvm_cross_sections")
 DEFAULT_MODELS = {
     "cvmsi": {
         "label": "CVM-SI",
-        "h5": Path(
-            "/project2/jvidale_1700/Salvus_HPC/codebase/slurm_material_meshes/"
-            "cvmsi_0.6x1.2_slurm_meshing/cvmsi_0.6x1.2_material_CSrules.h5"
-        ),
+        "h5": site_path("Salvus_HPC/codebase/slurm_material_meshes/cvmsi_0.6x1.2_slurm_meshing/cvmsi_0.6x1.2_material_CSrules.h5"),
     },
     "cvmh": {
         "label": "CVM-H",
-        "h5": Path(
-            "/project2/jvidale_1700/Salvus_HPC/codebase/slurm_material_meshes/"
-            "cvmh_0.6x1.2_slurm_meshing/cvmh_0.6x1.2_material_CSrules.h5"
-        ),
+        "h5": site_path("Salvus_HPC/codebase/slurm_material_meshes/cvmh_0.6x1.2_slurm_meshing/cvmh_0.6x1.2_material_CSrules.h5"),
     },
 }
 FIELD_INDEX = {"qkappa": 0, "qmu": 1, "rho": 2, "vp": 3, "vs": 4}

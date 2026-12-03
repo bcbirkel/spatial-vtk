@@ -490,7 +490,7 @@ def write_markdown_guide(root: Path, guide: Path, rows: list[dict[str, str]]) ->
     lines = [
         "# Spatial-VTK Large-Run Figure Output Guide",
         "",
-        f"Generated from current CARC outputs under `{root}`.",
+        f"Generated from current cluster outputs under `{root}`.",
         "",
         "## Review Entry Points",
         "",

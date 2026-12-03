@@ -279,6 +279,7 @@ project:
   root_dir: .
 paths:
   region_geojson: regions.geojson
+  metric_figure_snapshot: outputs/tables/metrics_long.parquet
 outputs:
   tables: outputs/tables
 """,

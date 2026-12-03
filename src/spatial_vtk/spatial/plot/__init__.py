@@ -48,6 +48,8 @@ _EXPORT_MODULES = {
     "prepare_spatial_figure_context": "spatial_vtk.spatial.plot.large_run",
     "prepare_spatial_figure_context_from_notebook_settings": "spatial_vtk.spatial.plot.large_run",
     "SpatialSummaryFigureResult": "spatial_vtk.spatial.plot.large_run",
+    "load_standard_spatial_workflow_output_status": "spatial_vtk.spatial.calculate.workflow",
+    "load_standard_spatial_workflow_outputs": "spatial_vtk.spatial.calculate.workflow",
     "load_standard_additional_plotting_output_status": "spatial_vtk.spatial.plot.large_run",
     "load_standard_additional_plotting_inputs": "spatial_vtk.spatial.plot.large_run",
     "load_standard_geojson_workflow_output_status": "spatial_vtk.spatial.plot.large_run",

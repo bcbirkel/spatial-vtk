@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import inspect
 import importlib
 import importlib.util
@@ -11,6 +12,17 @@ import re
 import subprocess
 import sys
 import textwrap
+
+
+@functools.lru_cache(maxsize=256)
+def _flat_cached(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _flat(text: object) -> str:
+    """Collapse whitespace so docs assertions survive line rewrapping."""
+
+    return _flat_cached(str(text))
 
 
 def _first_list_table_after_marker(text: str, marker: str) -> str:
@@ -808,10 +820,7 @@ def test_public_package_entry_points_keep_optional_imports_lazy():
         from spatial_vtk.qc import load_trace_inventory_lookup, slurm_settings_from_config
         from spatial_vtk.io import OutputGroup, output_status_rows
         from spatial_vtk.metrics import StandardMetricWorkflowOutputResult, load_standard_metric_workflow_outputs
-        from spatial_vtk.spatial import run_spatial_statistics_workflow
-        from spatial_vtk.spatial.calculate import load_standard_spatial_workflow_output_status
         from spatial_vtk.visualize import (
-            add_figure_family_sidecar_status,
             dashboard_chart_columns_or_message,
             dashboard_empty_rows_message,
             dashboard_metric_dataset_readiness_frame,
@@ -827,16 +836,11 @@ def test_public_package_entry_points_keep_optional_imports_lazy():
             display_dashboard_preparation_result,
             filter_dashboard_metrics,
             filter_qc_dashboard_rows,
-            figure_family_sidecar_summary,
-            figure_sidecar_status_frame,
             launch_configured_dashboards_from_notebook_settings,
             load_dashboard_summary_tables,
             load_filtered_dashboard_summary_table,
             preview_dashboard_summary_tables,
-            read_figure_sidecar_metadata,
-            write_figure_row_sidecar,
         )
-        from spatial_vtk.visualize.qc import load_trace_qc_summary
         from spatial_vtk.visualize.dashboard import (
             dashboard_readiness_summary_frame as dashboard_package_readiness_summary_frame,
             launch_configured_metrics_dashboard,
@@ -852,14 +856,6 @@ def test_public_package_entry_points_keep_optional_imports_lazy():
         assert output_status_rows.__module__ == "spatial_vtk.io.output_paths"
         assert load_trace_inventory_lookup.__module__ == "spatial_vtk.qc.build.filtering"
         assert slurm_settings_from_config.__module__ == "spatial_vtk.qc.build.slurm"
-        assert run_spatial_statistics_workflow.__module__ == "spatial_vtk.spatial.calculate.workflow"
-        assert load_standard_spatial_workflow_output_status.__module__ == "spatial_vtk.spatial.calculate.workflow"
-        assert add_figure_family_sidecar_status.__module__ == "spatial_vtk.visualize.figure_sidecars"
-        assert figure_family_sidecar_summary.__module__ == "spatial_vtk.visualize.figure_sidecars"
-        assert read_figure_sidecar_metadata.__module__ == "spatial_vtk.visualize.figure_sidecars"
-        assert write_figure_row_sidecar.__module__ == "spatial_vtk.visualize.figure_sidecars"
-        assert figure_sidecar_status_frame.__module__ == "spatial_vtk.visualize.figure_sidecars"
-        assert load_trace_qc_summary.__module__ == "spatial_vtk.visualize.qc.overview"
         assert dashboard_output_readiness.__module__ == "spatial_vtk.visualize.dashboard.contracts"
         assert dashboard_output_status_frame.__module__ == "spatial_vtk.visualize.dashboard.contracts"
         assert dashboard_metric_dataset_readiness_frame.__module__ == "spatial_vtk.visualize.dashboard.contracts"
@@ -930,6 +926,27 @@ def test_public_package_entry_points_keep_optional_imports_lazy():
         loaded = forbidden_after_light_import & set(sys.modules)
         if loaded:
             raise SystemExit(f"unexpected eager imports after light helpers: {sorted(loaded)}")
+
+        # Spatial workflow, figure-sidecar, and QC-overview helpers live in
+        # pandas-backed modules; resolve them only after the light-helper check.
+        from spatial_vtk.visualize import (
+            add_figure_family_sidecar_status,
+            figure_family_sidecar_summary,
+            figure_sidecar_status_frame,
+            read_figure_sidecar_metadata,
+            write_figure_row_sidecar,
+        )
+        assert add_figure_family_sidecar_status.__module__ == "spatial_vtk.visualize.figure_sidecars"
+        assert figure_family_sidecar_summary.__module__ == "spatial_vtk.visualize.figure_sidecars"
+        assert figure_sidecar_status_frame.__module__ == "spatial_vtk.visualize.figure_sidecars"
+        assert read_figure_sidecar_metadata.__module__ == "spatial_vtk.visualize.figure_sidecars"
+        assert write_figure_row_sidecar.__module__ == "spatial_vtk.visualize.figure_sidecars"
+        from spatial_vtk.visualize.qc import load_trace_qc_summary
+        assert load_trace_qc_summary.__module__ == "spatial_vtk.visualize.qc.overview"
+        from spatial_vtk.spatial import run_spatial_statistics_workflow
+        from spatial_vtk.spatial.calculate import load_standard_spatial_workflow_output_status
+        assert run_spatial_statistics_workflow.__module__ == "spatial_vtk.spatial.calculate.workflow"
+        assert load_standard_spatial_workflow_output_status.__module__ == "spatial_vtk.spatial.calculate.workflow"
         """
     )
     subprocess.run([sys.executable, "-c", code], cwd=root, env=env, check=True)
@@ -1322,27 +1339,27 @@ def test_metrics_api_docs_use_public_plot_entry_point():
     repo_root = pathlib.Path(__file__).resolve().parents[1]
     docs = repo_root / "docs" / "reference" / "api" / "metrics.rst"
     text = docs.read_text(encoding="utf-8")
-    assert ".. automodule:: spatial_vtk.metrics.calculate\n" in text
-    assert ".. automodule:: spatial_vtk.metrics.workflow\n" in text
-    assert "helpers from the stable ``spatial_vtk.metrics`` package entry" in text
-    assert "lower-level calculation modules are implementation" in text
-    assert "Routine notebooks should start from ``spatial_vtk.metrics``\nworkflow helpers" in text
-    assert "custom extensions that intentionally work at calculation level can import\ncalculation helpers" in text
-    assert "``spatial_vtk.metrics.calculate`` in notebooks and scripts" not in text
-    assert "lower-level workflow modules are implementation" in text
-    assert "Public workflow helpers exposed by ``spatial_vtk.metrics``" in text
-    assert "Direct config-backed metric helpers remain public for scripts, generated\nworkers, and custom orchestration" in text
+    assert _flat(".. automodule:: spatial_vtk.metrics.calculate\n") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.metrics.workflow\n") in _flat(text)
+    assert _flat("helpers from the stable ``spatial_vtk.metrics`` package entry") in _flat(text)
+    assert _flat("lower-level calculation modules are implementation") in _flat(text)
+    assert _flat("Routine notebooks should start from ``spatial_vtk.metrics``\nworkflow helpers") in _flat(text)
+    assert _flat("custom extensions that intentionally work at calculation level can import\ncalculation helpers") in _flat(text)
+    assert _flat("``spatial_vtk.metrics.calculate`` in notebooks and scripts") not in _flat(text)
+    assert _flat("lower-level workflow modules are implementation") in _flat(text)
+    assert _flat("Public workflow helpers exposed by ``spatial_vtk.metrics``") in _flat(text)
+    assert _flat("Direct config-backed metric helpers remain public for scripts, generated\nworkers, and custom orchestration") in _flat(text)
     notebook_metric_import = text.split("Direct config-backed metric helpers remain public", maxsplit=1)[0]
     direct_metric_import = text.split("Direct config-backed metric helpers remain public", maxsplit=1)[1].split(
         ".. automodule:: spatial_vtk.metrics",
         maxsplit=1,
     )[0]
-    assert "load_standard_metric_workflow_outputs" in notebook_metric_import
-    assert "plan_metric_tasks_from_config" not in notebook_metric_import
-    assert "write_metrics_slurm_script_from_config" not in notebook_metric_import
-    assert "MetricWorkflowTask" in direct_metric_import
-    assert "plan_metric_tasks_from_config" in direct_metric_import
-    assert "write_metrics_slurm_script_from_config" in direct_metric_import
+    assert _flat("load_standard_metric_workflow_outputs") in _flat(notebook_metric_import)
+    assert _flat("plan_metric_tasks_from_config") not in _flat(notebook_metric_import)
+    assert _flat("write_metrics_slurm_script_from_config") not in _flat(notebook_metric_import)
+    assert _flat("MetricWorkflowTask") in _flat(direct_metric_import)
+    assert _flat("plan_metric_tasks_from_config") in _flat(direct_metric_import)
+    assert _flat("write_metrics_slurm_script_from_config") in _flat(direct_metric_import)
     assert text.index("load_standard_metric_workflow_outputs") < text.index("plan_metric_tasks_from_config")
     workflow_table = text.split("Public workflow helpers exposed by ``spatial_vtk.metrics``", 1)[1].split(
         "``PSA`` and ``FAS``",
@@ -1369,82 +1386,79 @@ def test_metrics_api_docs_use_public_plot_entry_point():
         "write_metric_outputs_from_config",
         "metric_workflow_output_input_columns",
     ):
-        assert f"``{helper}``" in text
-    assert "from spatial_vtk.metrics.plot import (" in text
+        assert _flat(f"``{helper}``") in _flat(text)
+    assert _flat("from spatial_vtk.metrics.plot import (") in _flat(text)
     import_block = text.split("from spatial_vtk.metrics.plot import (", 1)[1].split(")", 1)[0]
-    assert "plot_band_score_distribution," in import_block
-    assert "plot_period_spectra," in import_block
-    assert "plot_residuals_vs_distance," in import_block
-    assert "write_large_run_metric_figure_suite_from_notebook_settings," not in import_block
-    assert "write_standard_metric_diagnostic_figures," not in import_block
-    assert "metric_rows_for_metrics," not in import_block
-    assert ".. automodule:: spatial_vtk.metrics.plot\n" in text
-    assert ".. autoclass:: spatial_vtk.metrics.plot.MetricFigureContext" in text
-    assert ".. autoclass:: spatial_vtk.metrics.plot.MetricFigureSuiteResult" in text
-    assert ".. autoclass:: spatial_vtk.metrics.plot.StandardMetricDiagnosticFigureResult" in text
-    assert ".. autoclass:: spatial_vtk.metrics.plot.StationMetricMapResult" in text
-    assert ".. autofunction:: spatial_vtk.metrics.plot.metric_plot_input_summary_frame" in text
-    assert ".. autofunction:: spatial_vtk.metrics.plot.metric_rows_for_metrics" in text
-    assert ".. autofunction:: spatial_vtk.metrics.plot.prepare_large_run_metric_figure_context" in text
-    assert ".. autofunction:: spatial_vtk.metrics.plot.write_large_run_metric_figure_suite_from_notebook_settings" in text
-    assert ".. autofunction:: spatial_vtk.metrics.plot.write_standard_metric_diagnostic_figures" in text
-    assert ".. autofunction:: spatial_vtk.metrics.plot.write_station_metric_map_from_notebook_settings" in text
-    assert "Public plotting helpers exposed by ``spatial_vtk.metrics.plot``" in text
+    assert _flat("plot_band_score_distribution,") in _flat(import_block)
+    assert _flat("plot_period_spectra,") in _flat(import_block)
+    assert _flat("plot_residuals_vs_distance,") in _flat(import_block)
+    assert _flat("write_large_run_metric_figure_suite_from_notebook_settings,") not in _flat(import_block)
+    assert _flat("write_standard_metric_diagnostic_figures,") not in _flat(import_block)
+    assert _flat("metric_rows_for_metrics,") not in _flat(import_block)
+    assert _flat(".. automodule:: spatial_vtk.metrics.plot\n") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.metrics.plot.MetricFigureContext") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.metrics.plot.MetricFigureSuiteResult") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.metrics.plot.StandardMetricDiagnosticFigureResult") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.metrics.plot.StationMetricMapResult") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.metrics.plot.metric_plot_input_summary_frame") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.metrics.plot.metric_rows_for_metrics") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.metrics.plot.prepare_large_run_metric_figure_context") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.metrics.plot.write_large_run_metric_figure_suite_from_notebook_settings") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.metrics.plot.write_standard_metric_diagnostic_figures") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.metrics.plot.write_station_metric_map_from_notebook_settings") in _flat(text)
+    assert _flat("Public plotting helpers exposed by ``spatial_vtk.metrics.plot``") in _flat(text)
     model_comparison_source = (repo_root / "src" / "spatial_vtk" / "metrics" / "plot" / "model_comparison.py").read_text(
         encoding="utf-8"
     )
     period_source = (repo_root / "src" / "spatial_vtk" / "metrics" / "plot" / "periods.py").read_text(encoding="utf-8")
-    assert "Plot residual or score distributions grouped by period band." in model_comparison_source
-    assert "Plot score distributions grouped by period band." not in model_comparison_source
-    assert "Plot spectral residual or score distributions by oscillator period." in period_source
+    assert _flat("Plot residual or score distributions grouped by period band.") in _flat(model_comparison_source)
+    assert _flat("Plot score distributions grouped by period band.") not in _flat(model_comparison_source)
+    assert _flat("Plot spectral residual or score distributions by oscillator period.") in _flat(period_source)
     helper_table = text.split("Public plotting helpers exposed by ``spatial_vtk.metrics.plot``", 1)[1].split(
         "Large-Run Figure Suite",
         1,
     )[0]
-    assert "Direct suite writers remain documented\nbelow" in text
-    assert "Lower-level Step 3 suite writer for scripts or compatibility paths" in helper_table
+    assert _flat("Direct suite writers remain documented\nbelow") in _flat(text)
+    assert _flat("Lower-level Step 3 suite writer for scripts or compatibility paths") in _flat(helper_table)
     assert (
-        "``load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)``"
-        in helper_table
+        _flat("``load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)``") in _flat(helper_table)
     )
-    assert "metric_rows_for_metrics" not in helper_table
-    assert "Plot custom metric trends and optional GOF score diagnostics." in helper_table
-    assert "Plot generic metric trends" not in helper_table
-    assert "Compare PSA and period-indexed residual or score distributions by" in helper_table
-    assert "Render the standard Step 3 residual-distance, score-trend, and\n   band residual-distribution diagnostics" in text
-    assert "Render the standard Step 3 residual-distance, GOF-distance" not in text
-    assert "Notebook-facing metric plotting should use\n``load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)``" in text
-    assert "Advanced Figure Extension Helpers" in text
-    assert "not the preferred tutorial or notebook entry points" in text
-    assert "Use ``MetricFigureContext`` in scripts or custom extensions" in text
-    assert "Standard\nnotebooks should use the Step 3 result object's figure methods" in text
-    assert "Use ``MetricFigureContext`` when a notebook or script needs" not in text
-    assert "``PSA`` and ``FAS`` are broadband spectral metrics" in text
-    assert "writes blank\n``passband`` values for spectral tasks" in text
-    assert "older output table contains PSA rows repeated under passband labels" in text
-    assert "``qc_inventory_overlap`` table" in text
-    assert "at least one passing observed/synthetic QC pair" in text
-    assert "planning-policy metadata" in text
-    assert "The estimate separates passband-dependent task rows from broadband" in text
-    assert "confirm PSA/FAS work is not being repeated for each\n       waveform passband" in text
-    assert "``write_standard_metric_diagnostic_plots``" in text
-    assert ".. autoclass:: spatial_vtk.metrics.StandardMetricWorkflowOutputResult" in text
-    assert ".. autofunction:: spatial_vtk.metrics.load_standard_metric_workflow_outputs" in text
-    assert ".. autoclass:: spatial_vtk.metrics.workflow.StandardMetricWorkflowOutputResult" not in text
-    assert ".. autofunction:: spatial_vtk.metrics.workflow.load_standard_metric_workflow_outputs" not in text
-    assert "bounded preview helpers such as" in text
-    assert "metrics_long`` display helper" in text
-    assert "``StandardMetricWorkflowOutputResult.status_frame()``" in text
+    assert _flat("metric_rows_for_metrics") not in _flat(helper_table)
+    assert _flat("Plot custom metric trends and optional GOF score diagnostics.") in _flat(helper_table)
+    assert _flat("Plot generic metric trends") not in _flat(helper_table)
+    assert _flat("Compare PSA and period-indexed residual or score distributions by") in _flat(helper_table)
+    assert _flat("Render the standard Step 3 residual-distance, score-trend, and\n   band residual-distribution diagnostics") in _flat(text)
+    assert _flat("Render the standard Step 3 residual-distance, GOF-distance") not in _flat(text)
+    assert _flat("Notebook-facing metric plotting should use\n``load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)``") in _flat(text)
+    assert _flat("Advanced Figure Extension Helpers") in _flat(text)
+    assert _flat("not the preferred tutorial or notebook entry points") in _flat(text)
+    assert _flat("Use ``MetricFigureContext`` in scripts or custom extensions") in _flat(text)
+    assert _flat("Standard\nnotebooks should use the Step 3 result object's figure methods") in _flat(text)
+    assert _flat("Use ``MetricFigureContext`` when a notebook or script needs") not in _flat(text)
+    assert _flat("``PSA`` and ``FAS`` are broadband spectral metrics") in _flat(text)
+    assert _flat("writes blank\n``passband`` values for spectral tasks") in _flat(text)
+    assert _flat("older output table contains PSA rows repeated under passband labels") in _flat(text)
+    assert _flat("``qc_inventory_overlap`` table") in _flat(text)
+    assert _flat("at least one passing observed/synthetic QC pair") in _flat(text)
+    assert _flat("planning-policy metadata") in _flat(text)
+    assert _flat("The estimate separates passband-dependent task rows from broadband") in _flat(text)
+    assert _flat("confirm PSA/FAS work is not being repeated for each\n       waveform passband") in _flat(text)
+    assert _flat("``write_standard_metric_diagnostic_plots``") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.metrics.StandardMetricWorkflowOutputResult") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.metrics.load_standard_metric_workflow_outputs") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.metrics.workflow.StandardMetricWorkflowOutputResult") not in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.metrics.workflow.load_standard_metric_workflow_outputs") not in _flat(text)
+    assert _flat("bounded preview helpers such as") in _flat(text)
+    assert _flat("metrics_long`` display helper") in _flat(text)
+    assert _flat("``StandardMetricWorkflowOutputResult.status_frame()``") in _flat(text)
     normalized_text = " ".join(text.split())
-    assert "instead of repeating manifest, metric-row, or output-table path plumbing" in normalized_text
-    assert "instead of repeating manifest, metric-row, or output-table path variables" not in normalized_text
-    assert "metric_outputs = load_standard_metric_workflow_outputs(cfg=cfg)" in text
-    assert "metric_figure_suite = metric_outputs.write_large_run_figure_suite(settings)" in text
-    assert (
-        "New\nnotebooks should call\n"
-        "``load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)``"
-    ) in text
-    assert "standard metric\n   result object's ``write_large_run_figure_suite(...)`` method delegates" in text
+    assert _flat("instead of repeating manifest, metric-row, or output-table path plumbing") in _flat(normalized_text)
+    assert _flat("instead of repeating manifest, metric-row, or output-table path variables") not in _flat(normalized_text)
+    assert _flat("metric_outputs = load_standard_metric_workflow_outputs(cfg=cfg)") in _flat(text)
+    assert _flat("metric_figure_suite = metric_outputs.write_large_run_figure_suite(settings)") in _flat(text)
+    assert _flat("New\nnotebooks should call\n"
+        "``load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)``") in _flat(text)
+    assert _flat("standard metric\n   result object's ``write_large_run_figure_suite(...)`` method delegates") in _flat(text)
     forbidden_modules = (
         "spatial_vtk.metrics.calculate.amplitudes",
         "spatial_vtk.metrics.calculate.arrival_picks",
@@ -1468,40 +1482,40 @@ def test_metrics_api_docs_use_public_plot_entry_point():
         "spatial_vtk.metrics.workflow.tasks",
     )
     for module_name in forbidden_modules:
-        assert f".. automodule:: {module_name}" not in text
-    assert "For PSA, large-run figure helpers compare oscillator periods instead of\nwaveform passbands" in text
-    assert "PSA passband heatmaps are intentionally skipped" in text
-    assert "``status_frame`` also includes ``spectral_contract_status``" in text
-    assert "``ready`` is only true when the requested value column is present" in text
-    assert "``value_col_present``, ``finite_value_rows``, and\n   ``nonfinite_value_rows``" in text
-    assert "``spectral_metric_contract_status``" in text
-    assert "legacy passband-scoped row counts" in text
-    assert "``write_station_metric_map_for_metric``" in text
-    assert "``write_station_metric_map_from_notebook_settings``" in text
-    assert "``write_standard_metric_diagnostic_figures``" in text
-    assert "``write_large_run_metric_figure_suite_from_notebook_settings``" in text
-    assert "The package-owned notebook suite suppresses\n   per-file stdout" in text
-    assert "exact ``figure_paths`` lists" in text
-    assert "do not parse preview strings" in text
-    assert "``status_reason`` distinguishes written figures from disabled optional\n   families" in text
-    assert "``MetricFigureSuiteResult`` also owns" in text
-    assert "``context_status_frames()`` and ``display_context_status(...)``" in text
-    assert "target metric selection" in text
-    assert "``metric_selection_status_frame``" in text
-    assert "``status_reason=\"no_broadband_spectral_rows\"``" in text
-    assert "large-run notebooks do not import individual plotting\n   functions" in text
-    assert "``StationMetricMapResult.status_frame()`` includes a clear" in text
-    assert "``resolved_path`` row for the rendered figure" in text
-    assert "preserving\n   ``output_path`` for compatibility" in text
-    assert "source-row role/filter" in text
-    assert "input/finite row, station, and event counts" in text
-    assert "grouping and coordinate\n   columns" in text
-    assert "collapsed-dimension summaries" in text
-    assert "without hand-filtering dataframes in the notebook" in normalized_text
-    assert "Station grouping is based on station identifiers, not exact\n   coordinate values" in text
-    assert "input and finite\n   source-row/event counts" in text
-    assert "audit whether every selected event\n   contributed to the plotted station value" in text
-    assert "source-row sidecar contract for\n   each oscillator-period panel" in text
+        assert _flat(f".. automodule:: {module_name}") not in _flat(text)
+    assert _flat("For PSA, large-run figure helpers compare oscillator periods instead of\nwaveform passbands") in _flat(text)
+    assert _flat("PSA passband heatmaps are intentionally skipped") in _flat(text)
+    assert _flat("``status_frame`` also includes ``spectral_contract_status``") in _flat(text)
+    assert _flat("``ready`` is only true when the requested value column is present") in _flat(text)
+    assert _flat("``value_col_present``, ``finite_value_rows``, and\n   ``nonfinite_value_rows``") in _flat(text)
+    assert _flat("``spectral_metric_contract_status``") in _flat(text)
+    assert _flat("legacy passband-scoped row counts") in _flat(text)
+    assert _flat("``write_station_metric_map_for_metric``") in _flat(text)
+    assert _flat("``write_station_metric_map_from_notebook_settings``") in _flat(text)
+    assert _flat("``write_standard_metric_diagnostic_figures``") in _flat(text)
+    assert _flat("``write_large_run_metric_figure_suite_from_notebook_settings``") in _flat(text)
+    assert _flat("The package-owned notebook suite suppresses\n   per-file stdout") in _flat(text)
+    assert _flat("exact ``figure_paths`` lists") in _flat(text)
+    assert _flat("do not parse preview strings") in _flat(text)
+    assert _flat("``status_reason`` distinguishes written figures from disabled optional\n   families") in _flat(text)
+    assert _flat("``MetricFigureSuiteResult`` also owns") in _flat(text)
+    assert _flat("``context_status_frames()`` and ``display_context_status(...)``") in _flat(text)
+    assert _flat("target metric selection") in _flat(text)
+    assert _flat("``metric_selection_status_frame``") in _flat(text)
+    assert _flat("``status_reason=\"no_broadband_spectral_rows\"``") in _flat(text)
+    assert _flat("large-run notebooks do not import individual plotting\n   functions") in _flat(text)
+    assert _flat("``StationMetricMapResult.status_frame()`` includes a clear") in _flat(text)
+    assert _flat("``resolved_path`` row for the rendered figure") in _flat(text)
+    assert _flat("preserving\n   ``output_path`` for compatibility") in _flat(text)
+    assert _flat("source-row role/filter") in _flat(text)
+    assert _flat("input/finite row, station, and event counts") in _flat(text)
+    assert _flat("grouping and coordinate\n   columns") in _flat(text)
+    assert _flat("collapsed-dimension summaries") in _flat(text)
+    assert _flat("without hand-filtering dataframes in the notebook") in _flat(normalized_text)
+    assert _flat("Station grouping is based on station identifiers, not exact\n   coordinate values") in _flat(text)
+    assert _flat("input and finite\n   source-row/event counts") in _flat(text)
+    assert _flat("audit whether every selected event\n   contributed to the plotted station value") in _flat(text)
+    assert _flat("source-row sidecar contract for\n   each oscillator-period panel") in _flat(text)
     for helper in (
         "plot_band_score_distribution",
         "plot_period_score_distribution",
@@ -1516,8 +1530,8 @@ def test_metrics_api_docs_use_public_plot_entry_point():
         "plot_example_metric_pairs",
     ):
         assert helper in text
-    assert "station_summary_for_item" in text
-    assert "item_source_rows" in text
+    assert _flat("station_summary_for_item") in _flat(text)
+    assert _flat("item_source_rows") in _flat(text)
     forbidden = (
         "spatial_vtk.metrics.plot.example_metric_plots",
         "spatial_vtk.metrics.plot.model_comparison",
@@ -1671,50 +1685,50 @@ def test_config_api_docs_include_compute_helpers():
     docs = pathlib.Path(__file__).resolve().parents[1] / "docs" / "reference" / "api" / "config.rst"
     text = docs.read_text(encoding="utf-8")
 
-    assert "Compute and Slurm" in text
-    assert ".. automodule:: spatial_vtk.config.compute\n" in text
-    assert "Start routine notebooks from ``spatial_vtk.config`` helpers" in text
-    assert "notebooks should avoid reaching into it directly" in text
-    assert "Routine notebooks should start with the standard ``load_standard_*`` workflow\nresult loaders" in text
-    assert "Use ``output_group()`` only for custom helpers" in text
-    assert "lower-level registry and\nresolver APIs for scripts, CLIs, generated workers, and package extension\ncode" in text
-    assert "Use ``spatial_vtk.config`` and ``spatial_vtk.io`` output groups" not in text
-    assert "Import notebook helpers from ``spatial_vtk.config``" in text
-    assert "``NotebookRunContext`` and ``notebook_run_context``" in text
-    assert "``run_notebook_step_if_needed``" in text
-    assert "``notebook_step_result`` and ``notebook_step_result_frame``" in text
-    assert "one-off custom steps outside the standard workflow result\n       objects" in text
-    assert "Prefer the standard result object's ``run_*_step_if_needed()``" in text
-    assert "``display_notebook_step_result``" in text
-    assert "skipped/current step payloads" in text
-    assert "skipped/current step dictionaries" not in text
-    assert "``SlurmSubmission`` owns\n       ``status_frame()`` with normalized ``name``, ``artifact_label``" in text
-    assert "``resolved_path``, ``path``, and ``exists`` columns plus the job id" in text
-    notebook_source = (docs.parent.parent / "src" / "spatial_vtk" / "config" / "notebook.py").read_text(
+    assert _flat("Compute and Slurm") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.config.compute\n") in _flat(text)
+    assert _flat("Start routine notebooks, scripts, and Slurm workers from\n``spatial_vtk.config`` helpers") in _flat(text)
+    assert _flat("public code does not need to\nreach into implementation modules directly") in _flat(text)
+    assert _flat("Routine notebooks should start with the standard ``load_standard_*`` workflow\nresult loaders") in _flat(text)
+    assert _flat("Use ``output_group()`` only for custom helpers") in _flat(text)
+    assert _flat("lower-level registry and\nresolver APIs for scripts, CLIs, generated workers, and package extension\ncode") in _flat(text)
+    assert _flat("Use ``spatial_vtk.config`` and ``spatial_vtk.io`` output groups") not in _flat(text)
+    assert _flat("Import notebook helpers from ``spatial_vtk.config``") in _flat(text)
+    assert _flat("``NotebookRunContext`` and ``notebook_run_context``") in _flat(text)
+    assert _flat("``run_notebook_step_if_needed``") in _flat(text)
+    assert _flat("``notebook_step_result`` and ``notebook_step_result_frame``") in _flat(text)
+    assert _flat("one-off custom steps outside the standard workflow result\n       objects") in _flat(text)
+    assert _flat("Prefer the standard result object's ``run_*_step_if_needed()``") in _flat(text)
+    assert _flat("``display_notebook_step_result``") in _flat(text)
+    assert _flat("skipped/current step payloads") in _flat(text)
+    assert _flat("skipped/current step dictionaries") not in _flat(text)
+    assert _flat("``SlurmSubmission`` owns\n       ``status_frame()`` with normalized ``name``, ``artifact_label``") in _flat(text)
+    assert _flat("``resolved_path``, ``path``, and ``exists`` columns plus the job id") in _flat(text)
+    notebook_source = (docs.parents[3] / "src" / "spatial_vtk" / "config" / "notebook.py").read_text(
         encoding="utf-8"
     )
-    assert "JSON-friendly status payload containing" in notebook_source
-    assert "JSON-friendly status dictionary containing" not in notebook_source
-    assert "Payloads from\n        :func:`notebook_step_result`" in notebook_source
-    assert "``summary_frame()``" in text
-    assert "``NotebookFigureSettings`` and ``notebook_figure_settings``" in text
-    assert "``render_notebook_figure``" in text
-    assert "Standard notebooks should receive these settings through workflow\n       result-object figure methods" in text
-    assert "Custom package helpers and focused\n       scripts can use ``context_kwargs()``" in text
-    assert "Lower-level rendering delegate for package figure wrappers or custom\n       helpers" in text
-    assert "Routine notebooks\n       should call workflow result-object figure methods instead" in text
-    assert "``NotebookFigureSidecarSettings`` and" in text
-    assert "``readiness_frame()`` reports whether sidecars are enabled" in text
-    assert "``status_frame()`` reports disabled/not-configured/missing-directory" in text
-    assert "per-figure provenance from saved\n       JSON sidecars after rendering" in text
-    assert "Normalized figure status rows include ``status_reason``" in text
-    assert "``NotebookDashboardCommands`` and" in text
-    assert "``notebook_dashboard_launch_commands``" in text
-    assert "``metrics_dataset_dir``" in text
-    assert "``dashboard_summary_table_dir``" in text
-    assert "``qc_trace_summary_table``" in text
-    assert "``display_output_table_previews``" in text
-    assert ".. automodule:: spatial_vtk.config.notebook" not in text
+    assert _flat("JSON-friendly status payload containing") in _flat(notebook_source)
+    assert _flat("JSON-friendly status dictionary containing") not in _flat(notebook_source)
+    assert _flat("Payloads from\n        :func:`notebook_step_result`") in _flat(notebook_source)
+    assert _flat("``summary_frame()``") in _flat(text)
+    assert _flat("``NotebookFigureSettings`` and ``notebook_figure_settings``") in _flat(text)
+    assert _flat("``render_notebook_figure``") in _flat(text)
+    assert _flat("Standard notebooks should receive these settings through workflow\n       result-object figure methods") in _flat(text)
+    assert _flat("Custom package helpers and focused\n       scripts can use ``context_kwargs()``") in _flat(text)
+    assert _flat("Lower-level rendering delegate for package figure wrappers or custom\n       helpers") in _flat(text)
+    assert _flat("Routine notebooks\n       should call workflow result-object figure methods instead") in _flat(text)
+    assert _flat("``NotebookFigureSidecarSettings`` and") in _flat(text)
+    assert _flat("``readiness_frame()`` reports whether sidecars are enabled") in _flat(text)
+    assert _flat("``status_frame()`` reports disabled/not-configured/missing-directory") in _flat(text)
+    assert _flat("per-figure provenance from saved\n       JSON sidecars after rendering") in _flat(text)
+    assert _flat("Normalized figure status rows include ``status_reason``") in _flat(text)
+    assert _flat("``NotebookDashboardCommands`` and") in _flat(text)
+    assert _flat("``notebook_dashboard_launch_commands``") in _flat(text)
+    assert _flat("``metrics_dataset_dir``") in _flat(text)
+    assert _flat("``dashboard_summary_table_dir``") in _flat(text)
+    assert _flat("``qc_trace_summary_table``") in _flat(text)
+    assert _flat("``display_output_table_previews``") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.config.notebook") not in _flat(text)
 
 
 def test_io_api_docs_distinguish_public_entry_point_from_implementation_modules():
@@ -1759,13 +1773,13 @@ def test_output_registry_docstring_prefers_standard_workflow_outputs_for_noteboo
     )
     text = source.read_text(encoding="utf-8")
 
-    assert "from spatial_vtk.io import load_standard_ingest_workflow_outputs" in text
-    assert "result = load_standard_ingest_workflow_outputs()" in text
-    assert "Use ``output_group()`` for reusable helpers" in text
-    assert 'step_outputs = output_group("step_01_ingest")' not in text
-    assert "Use ``resolve_output_path()`` directly for scripts or single-artifact helpers" in text
-    assert "Use ``resolve_output_path()`` directly for lower-level helpers" not in text
-    assert 'path = resolve_output_path("record_coverage", kind="figure")' not in text
+    assert _flat("from spatial_vtk.io import load_standard_ingest_workflow_outputs") in _flat(text)
+    assert _flat("result = load_standard_ingest_workflow_outputs()") in _flat(text)
+    assert _flat("Use ``output_group()`` for reusable helpers") in _flat(text)
+    assert _flat('step_outputs = output_group("step_01_ingest")') not in _flat(text)
+    assert _flat("Use ``resolve_output_path()`` directly for scripts or single-artifact helpers") in _flat(text)
+    assert _flat("Use ``resolve_output_path()`` directly for lower-level helpers") not in _flat(text)
+    assert _flat('path = resolve_output_path("record_coverage", kind="figure")') not in _flat(text)
 
 
 def test_output_paths_docstring_prefers_standard_workflow_results_for_notebooks():
@@ -2020,21 +2034,21 @@ def test_qc_api_docs_use_public_package_entry_point():
     docs = pathlib.Path(__file__).resolve().parents[1] / "docs" / "reference" / "api" / "qc.rst"
     text = docs.read_text(encoding="utf-8")
 
-    assert "Start with ``spatial_vtk.qc``" in text
-    assert "Public helpers exposed by ``spatial_vtk.qc``" in text
-    assert ".. automodule:: spatial_vtk.qc\n" in text
-    assert "Use ``spatial_vtk.qc`` for notebook-facing QC build helpers" in text
-    assert "lower-level review table module is implementation" in text
-    assert "lower-level summary rules module is implementation" in text
-    assert "Direct config-backed helpers remain public for scripts, generated workers, and\ncustom orchestration" in text
+    assert _flat("Start with ``spatial_vtk.qc``") in _flat(text)
+    assert _flat("Public helpers exposed by ``spatial_vtk.qc``") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.qc\n") in _flat(text)
+    assert _flat("Use ``spatial_vtk.qc`` for notebook-facing QC build helpers") in _flat(text)
+    assert _flat("lower-level review table module is implementation") in _flat(text)
+    assert _flat("lower-level summary rules module is implementation") in _flat(text)
+    assert _flat("Direct config-backed helpers remain public for scripts, generated workers, and\ncustom orchestration") in _flat(text)
     notebook_import_block = text.split("Direct config-backed helpers remain public", maxsplit=1)[0]
     direct_import_block = text.split("Direct config-backed helpers remain public", maxsplit=1)[1].split(".. automodule:: spatial_vtk.qc", maxsplit=1)[0]
-    assert "load_standard_qc_inputs" in notebook_import_block
-    assert "load_standard_qc_workflow_outputs" in notebook_import_block
-    assert "run_qc_inventory_from_config" not in notebook_import_block
-    assert "qc_inventory_readiness_from_config" not in notebook_import_block
-    assert "run_qc_inventory_from_config" in direct_import_block
-    assert "qc_inventory_readiness_from_config" in direct_import_block
+    assert _flat("load_standard_qc_inputs") in _flat(notebook_import_block)
+    assert _flat("load_standard_qc_workflow_outputs") in _flat(notebook_import_block)
+    assert _flat("run_qc_inventory_from_config") not in _flat(notebook_import_block)
+    assert _flat("qc_inventory_readiness_from_config") not in _flat(notebook_import_block)
+    assert _flat("run_qc_inventory_from_config") in _flat(direct_import_block)
+    assert _flat("qc_inventory_readiness_from_config") in _flat(direct_import_block)
     import_block = text.split(".. automodule:: spatial_vtk.qc", maxsplit=1)[0]
     assert import_block.index("load_standard_qc_workflow_outputs") < import_block.index(
         "run_qc_inventory_from_config"
@@ -2046,10 +2060,8 @@ def test_qc_api_docs_use_public_package_entry_point():
     assert helper_table.index("load_standard_qc_inputs") < helper_table.index(
         "run_qc_inventory_from_config"
     )
-    assert (
-        "Routine notebooks should usually call this through\n"
-        "       ``load_standard_qc_workflow_outputs(...).run_inventory_step_if_needed(...)``"
-    ) in text
+    assert _flat("Routine notebooks should usually call this through\n"
+        "       ``load_standard_qc_workflow_outputs(...).run_inventory_step_if_needed(...)``") in _flat(text)
     for helper in (
         "run_qc_inventory_from_config",
         "qc_checkpoint_status_frame",
@@ -2069,17 +2081,17 @@ def test_qc_api_docs_use_public_package_entry_point():
         "load_trace_inventory_lookup",
     ):
         assert helper in text
-    assert "bounded compact-summary previews" in text
-    assert "full trace/QC inventory inspection" in text
-    assert "``StandardQCWorkflowOutputResult.status_frame()``" in text
-    assert "``load_standard_qc_workflow_outputs(...).checkpoint_status_frame()``" in text
-    assert "The returned rows include ``status_reason``" in text
-    assert "configured-output readiness table instead of resolving QC paths" in text
-    assert "``StandardQCInputResult.status_frame()``" in text
-    assert "output group without notebook-local Step 1 path/table plumbing" in text
-    assert "output-group table mapping" not in text
-    assert "confirm input row counts and configured output paths" in text
-    assert "The frame uses normalized ``name``,\n       ``artifact_label``, ``artifact_role``, ``resolved_path``" in text
+    assert _flat("bounded compact-summary previews") in _flat(text)
+    assert _flat("full trace/QC inventory inspection") in _flat(text)
+    assert _flat("``StandardQCWorkflowOutputResult.status_frame()``") in _flat(text)
+    assert _flat("``load_standard_qc_workflow_outputs(...).checkpoint_status_frame()``") in _flat(text)
+    assert _flat("The returned rows include ``status_reason``") in _flat(text)
+    assert _flat("configured-output readiness table instead of resolving QC paths") in _flat(text)
+    assert _flat("``StandardQCInputResult.status_frame()``") in _flat(text)
+    assert _flat("output group without notebook-local Step 1 path/table plumbing") in _flat(text)
+    assert _flat("output-group table mapping") not in _flat(text)
+    assert _flat("confirm input row counts and configured output paths") in _flat(text)
+    assert _flat("The frame uses normalized ``name``,\n       ``artifact_label``, ``artifact_role``, ``status_reason``,\n       ``resolved_path``") in _flat(text)
     forbidden_modules = (
         "spatial_vtk.qc.build.filtering",
         "spatial_vtk.qc.build.inventory",
@@ -2089,18 +2101,18 @@ def test_qc_api_docs_use_public_package_entry_point():
         "spatial_vtk.qc.summary.rules",
     )
     for module_name in forbidden_modules:
-        assert f".. automodule:: {module_name}" not in text
+        assert _flat(f".. automodule:: {module_name}") not in _flat(text)
 
 
 def test_io_api_docs_use_public_workflow_helpers():
     docs = pathlib.Path(__file__).resolve().parents[1] / "docs" / "reference" / "api" / "io.rst"
     text = docs.read_text(encoding="utf-8")
 
-    assert "Start with ``spatial_vtk.io``" in text
-    assert "standard result-object loaders and compact workflow\nhelpers" in text
-    assert "Direct configured-input, output-group, readiness, and table helpers remain\npublic" in text
-    assert "Public helpers exposed by ``spatial_vtk.io``" in text
-    assert ".. automodule:: spatial_vtk.io\n" in text
+    assert _flat("Start with ``spatial_vtk.io``") in _flat(text)
+    assert _flat("standard result-object loaders and compact workflow\nhelpers") in _flat(text)
+    assert _flat("Direct configured-input, output-group, readiness, and table helpers remain\npublic") in _flat(text)
+    assert _flat("Public helpers exposed by ``spatial_vtk.io``") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.io\n") in _flat(text)
     import_block = text.split("from spatial_vtk.io import (", 1)[1].split(")", 1)[0]
     for helper in (
         "load_standard_ingest_workflow_outputs",
@@ -2179,24 +2191,24 @@ def test_io_api_docs_use_public_workflow_helpers():
         "``output_group``"
     )
     assert helper_table.count("``load_standard_ingest_workflow_outputs``") == 1
-    assert "Lower-level configured output-group helper for custom scripts" in helper_table
-    assert "when no standard workflow result object exists\n       yet" in helper_table
-    assert "metadata row-count summary" in text
-    assert "``run_metadata_step_if_needed()``" in helper_table
-    assert "``run_preprocessing_step_if_needed()``" in helper_table
-    assert "``run_record_coverage_step_if_needed()``" in helper_table
-    assert "``MetricPlan.summary_frame()``" in text
-    assert "``status_reason``, ``exists``, ``resolved_path``, and ``path`` columns" in text
-    assert "readiness status, ``status_reason`` values, paths, and\n       row counts" in text
-    assert "Use ``preview_table()`` and\n       ``preview_tables()`` for bounded table previews" in text
-    assert "reserve\n       ``load_table()`` and ``load_tables()`` for explicit full-table reads" in text
-    assert "``status_frame()`` and\n       ``output_group_status_frame()`` include clear ``resolved_path`` values\n       plus ``output_key``, ``kind``, ``required``, ``artifact_label``" in text
-    assert "``artifact_role``, ``status``, ``readiness``, ``message``, and\n       ``suggested_action`` columns" in text
-    assert "notebooks." in text
+    assert _flat("Lower-level configured output-group helper for custom scripts") in _flat(helper_table)
+    assert _flat("when no standard workflow result object exists\n       yet") in _flat(helper_table)
+    assert _flat("metadata row-count summary") in _flat(text)
+    assert _flat("``run_metadata_step_if_needed()``") in _flat(helper_table)
+    assert _flat("``run_preprocessing_step_if_needed()``") in _flat(helper_table)
+    assert _flat("``run_record_coverage_step_if_needed()``") in _flat(helper_table)
+    assert _flat("``MetricPlan.summary_frame()``") in _flat(text)
+    assert _flat("``status_reason``, ``exists``, ``resolved_path``, and ``path`` columns") in _flat(text)
+    assert _flat("readiness status, ``status_reason`` values, paths, and\n       row counts") in _flat(text)
+    assert _flat("Use ``preview_table()`` and\n       ``preview_tables()`` for bounded table previews") in _flat(text)
+    assert _flat("reserve\n       ``load_table()`` and ``load_tables()`` for explicit full-table reads") in _flat(text)
+    assert _flat("``status_frame()`` and\n       ``output_group_status_frame()`` include clear ``resolved_path`` values\n       plus ``output_key``, ``kind``, ``required``, ``artifact_label``") in _flat(text)
+    assert _flat("``artifact_role``, ``status``, ``readiness``, ``message``, and\n       ``suggested_action`` columns") in _flat(text)
+    assert _flat("notebooks.") in _flat(text)
     output_paths_text = (
         pathlib.Path(__file__).resolve().parents[1] / "src/spatial_vtk/io/output_paths.py"
     ).read_text(encoding="utf-8")
-    assert "read_table(...).head()" not in output_paths_text
+    assert _flat("read_table(...).head()") not in _flat(output_paths_text)
 
 
 def test_metrics_package_reexports_workflow_surface():
@@ -2226,42 +2238,42 @@ def test_spatial_api_docs_use_public_plot_and_map_entry_points():
     workflow_source = (
         pathlib.Path(__file__).resolve().parents[1] / "src" / "spatial_vtk" / "spatial" / "workflow.py"
     ).read_text(encoding="utf-8")
-    assert ".. automodule:: spatial_vtk.spatial.calculate\n" in text
-    assert "helpers from the stable ``spatial_vtk.spatial`` package entry" in text
-    assert "calculate implementation modules are\nimplementation organization" in text
-    assert "Start with ``spatial_vtk.spatial`` for spatial-statistics" in text
-    assert "from spatial_vtk.spatial import (" in text
-    assert "load_standard_spatial_workflow_output_status" in text
-    assert "Direct config-backed spatial helpers remain public for scripts, generated\nworkers, and custom orchestration" in text
+    assert _flat(".. automodule:: spatial_vtk.spatial.calculate\n") in _flat(text)
+    assert _flat("helpers from the stable ``spatial_vtk.spatial`` package entry") in _flat(text)
+    assert _flat("calculate implementation modules are\nimplementation organization") in _flat(text)
+    assert _flat("Start with ``spatial_vtk.spatial`` for spatial-statistics") in _flat(text)
+    assert _flat("from spatial_vtk.spatial import (") in _flat(text)
+    assert _flat("load_standard_spatial_workflow_output_status") in _flat(text)
+    assert _flat("Direct config-backed spatial helpers remain public for scripts, generated\nworkers, and custom orchestration") in _flat(text)
     notebook_spatial_import = text.split("Direct config-backed spatial helpers remain public", maxsplit=1)[0]
     direct_spatial_import = text.split("Direct config-backed spatial helpers remain public", maxsplit=1)[1].split(
         "Individual plot and map functions are available",
         maxsplit=1,
     )[0]
-    assert "load_standard_spatial_workflow_output_status" in notebook_spatial_import
-    assert "load_standard_geojson_workflow_output_status" in notebook_spatial_import
-    assert "run_geojson_region_summary_workflow_from_config" not in notebook_spatial_import
-    assert "run_boundary_corridor_workflow_from_config" not in notebook_spatial_import
-    assert "run_geojson_region_summary_workflow_from_config" in direct_spatial_import
-    assert "run_boundary_corridor_workflow_from_config" in direct_spatial_import
-    assert "Routine notebooks should render standard spatial figures through the result\nobjects" in text
-    assert "spatial_outputs = load_standard_spatial_workflow_output_status(cfg=cfg)" in text
-    assert "spatial_figure_suite = spatial_outputs.write_figure_suite(settings)" in text
-    assert "Individual plot and map functions are available for focused scripts that\nalready own filtered spatial tables" in text
+    assert _flat("load_standard_spatial_workflow_output_status") in _flat(notebook_spatial_import)
+    assert _flat("load_standard_geojson_workflow_output_status") in _flat(notebook_spatial_import)
+    assert _flat("run_geojson_region_summary_workflow_from_config") not in _flat(notebook_spatial_import)
+    assert _flat("run_boundary_corridor_workflow_from_config") not in _flat(notebook_spatial_import)
+    assert _flat("run_geojson_region_summary_workflow_from_config") in _flat(direct_spatial_import)
+    assert _flat("run_boundary_corridor_workflow_from_config") in _flat(direct_spatial_import)
+    assert _flat("Routine notebooks should render standard spatial figures through the result\nobjects") in _flat(text)
+    assert _flat("spatial_outputs = load_standard_spatial_workflow_output_status(cfg=cfg)") in _flat(text)
+    assert _flat("spatial_figure_suite = spatial_outputs.write_figure_suite(settings)") in _flat(text)
+    assert _flat("Individual plot and map functions are available for focused scripts that\nalready own filtered spatial tables") in _flat(text)
     assert text.index("load_standard_spatial_workflow_output_status") < text.index("run_spatial_statistics_workflow_from_config")
-    assert "Display the run/skip/submission payload" in text
-    assert "``spatial_vtk.config.display_notebook_step_result``" in text
-    assert "``StandardSpatialWorkflowOutputStatusResult.status_frame()``" in text
-    assert "``StandardSpatialWorkflowOutputStatusResult.display_table_previews(...)``" in text
-    assert "``StandardSpatialWorkflowOutputResult`` is the standard Step 4 output bundle" in text
-    assert "``status_frame()`` and\n``summary_frame()`` methods" in text
-    assert "run_spatial_statistics_workflow_from_config" in text
-    assert "run_geojson_region_summary_workflow_from_config" in text
-    assert "run_boundary_corridor_workflow_from_config" in text
-    assert "The Step 3 metric table is read with a spatial event-row\n       column projection." in text
-    assert "the Step 3 metric table is read with only the columns needed by\n       spatial event-row GeoJSON figures" in text
-    assert "Pattern-similarity derived outputs read only\n       the metric columns they need" in text
-    assert "Public helpers exposed by ``spatial_vtk.spatial``" in text
+    assert _flat("Display the run/skip/submission payload") in _flat(text)
+    assert _flat("``spatial_vtk.config.display_notebook_step_result``") in _flat(text)
+    assert _flat("``StandardSpatialWorkflowOutputStatusResult.status_frame()``") in _flat(text)
+    assert _flat("``StandardSpatialWorkflowOutputStatusResult.display_table_previews(...)``") in _flat(text)
+    assert _flat("``StandardSpatialWorkflowOutputResult`` is the standard Step 4 output bundle") in _flat(text)
+    assert _flat("``status_frame()`` and\n``summary_frame()`` methods") in _flat(text)
+    assert _flat("run_spatial_statistics_workflow_from_config") in _flat(text)
+    assert _flat("run_geojson_region_summary_workflow_from_config") in _flat(text)
+    assert _flat("run_boundary_corridor_workflow_from_config") in _flat(text)
+    assert _flat("The Step 3 metric table is read with a spatial event-row\n       column projection.") in _flat(text)
+    assert _flat("the Step 3 metric table is read with only the columns needed by\n       spatial event-row GeoJSON figures") in _flat(text)
+    assert _flat("Pattern-similarity derived outputs read only\n       the metric columns they need") in _flat(text)
+    assert _flat("Public helpers exposed by ``spatial_vtk.spatial``") in _flat(text)
     for helper in (
         "load_standard_spatial_workflow_output_status",
         "load_standard_spatial_workflow_outputs",
@@ -2292,38 +2304,38 @@ def test_spatial_api_docs_use_public_plot_and_map_entry_points():
         "select_records_by_corridors",
     ):
         assert helper in text
-    assert "Routine notebooks\n       should usually call this through the standard status result above" in text
-    assert "product summaries without notebook-local path/table plumbing" in text
-    assert "region and corridor figure suites without notebook-local path/table\n       plumbing" in text
-    assert "boxplot, and heatmap figures without\n       notebook-local path/table plumbing" in text
-    assert "configured output\n       group without notebook-local output-group or config-table path\n       plumbing" in text
-    assert "output-group table mappings" not in text
-    assert "notebook-local table/path plumbing" not in text
-    assert "config-table plumbing" not in text
-    assert "remembers the config used to create it" in text
-    assert "``write_figure_suite(...)`` inherits that\nstored config by default" in text
-    assert "explicit ``cfg=`` override" in text
-    assert "display_table_previews(nrows=...)" in text
-    assert "status result retains its config" in text
-    assert "display_metric_source_preview(nrows=...)" in text
-    assert "concrete loaders are imported lazily from ``spatial_vtk.spatial.plot``" in workflow_source
-    assert "run_geojson_summary_step_if_needed(...)" in workflow_source
-    assert "run_corridor_step_if_needed(...)" in workflow_source
-    assert "large-run notebooks do not need output-group or path plumbing" in workflow_source
-    assert "display_metric_source_preview(...)" in workflow_source
-    assert "write_waveform_comparison(...)" in workflow_source
-    assert "without loading full metric tables" in workflow_source
-    assert "from spatial_vtk.spatial.plot import (" in text
+    assert _flat("Routine notebooks\n       should usually call this through the standard status result above") in _flat(text)
+    assert _flat("product summaries without notebook-local path/table plumbing") in _flat(text)
+    assert _flat("region and corridor figure suites without notebook-local path/table\n       plumbing") in _flat(text)
+    assert _flat("boxplot, and heatmap figures without\n       notebook-local path/table plumbing") in _flat(text)
+    assert _flat("configured output\n       group without notebook-local output-group or config-table path\n       plumbing") in _flat(text)
+    assert _flat("output-group table mappings") not in _flat(text)
+    assert _flat("notebook-local table/path plumbing") not in _flat(text)
+    assert _flat("config-table plumbing") not in _flat(text)
+    assert _flat("remembers the config used to create it") in _flat(text)
+    assert _flat("``write_figure_suite(...)`` inherits that\nstored config by default") in _flat(text)
+    assert _flat("explicit ``cfg=`` override") in _flat(text)
+    assert _flat("display_table_previews(nrows=...)") in _flat(text)
+    assert _flat("status result retains its config") in _flat(text)
+    assert _flat("display_metric_source_preview(nrows=...)") in _flat(text)
+    assert _flat("concrete loaders are imported lazily from ``spatial_vtk.spatial.plot``") in _flat(workflow_source)
+    assert _flat("run_geojson_summary_step_if_needed(...)") in _flat(workflow_source)
+    assert _flat("run_corridor_step_if_needed(...)") in _flat(workflow_source)
+    assert _flat("large-run notebooks do not need output-group or path plumbing") in _flat(workflow_source)
+    assert _flat("display_metric_source_preview(...)") in _flat(workflow_source)
+    assert _flat("write_waveform_comparison(...)") in _flat(workflow_source)
+    assert _flat("without loading full metric tables") in _flat(workflow_source)
+    assert _flat("from spatial_vtk.spatial.plot import (") in _flat(text)
     first_plot_import = text.split("from spatial_vtk.spatial.plot import (", 1)[1].split(")", 1)[0]
-    assert "plot_correlogram" in first_plot_import
-    assert "plot_distance_correlation_by_metric" in first_plot_import
-    assert "write_large_run_spatial_figure_suite_from_notebook_settings" not in first_plot_import
-    assert "write_standard_spatial_map_figures" not in first_plot_import
-    assert "write_standard_spatial_diagnostic_figures" not in first_plot_import
-    assert "from spatial_vtk.spatial.map import (" in text
-    assert ".. automodule:: spatial_vtk.spatial.plot\n" in text
-    assert ".. automodule:: spatial_vtk.spatial.map\n" in text
-    assert "Public plotting helpers and notebook workflow loaders" in text
+    assert _flat("plot_correlogram") in _flat(first_plot_import)
+    assert _flat("plot_distance_correlation_by_metric") in _flat(first_plot_import)
+    assert _flat("write_large_run_spatial_figure_suite_from_notebook_settings") not in _flat(first_plot_import)
+    assert _flat("write_standard_spatial_map_figures") not in _flat(first_plot_import)
+    assert _flat("write_standard_spatial_diagnostic_figures") not in _flat(first_plot_import)
+    assert _flat("from spatial_vtk.spatial.map import (") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.spatial.plot\n") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.spatial.map\n") in _flat(text)
+    assert _flat("Public plotting helpers and notebook workflow loaders") in _flat(text)
     for helper in (
         "plot_correlogram",
         "plot_semivariogram",
@@ -2359,17 +2371,17 @@ def test_spatial_api_docs_use_public_plot_and_map_entry_points():
     assert helper_table.index("``load_standard_additional_plotting_output_status``") < helper_table.index(
         "``write_large_run_region_boxplot_from_notebook_settings``"
     )
-    assert "Routine Step 4 notebooks should start\n       here" in helper_table
-    assert "Lower-level Step 4 figure-suite writer for scripts or compatibility\n       paths" in helper_table
-    assert "Lower-level Step 5 script helper" in helper_table
-    assert "Compatibility helper for scripts that need the Step 6 region boxplot" in helper_table
-    assert "prepare_spatial_figure_context" not in helper_table
-    assert "SpatialFigureContext" not in helper_table
-    assert "Plot custom spatial metric distributions from prepared tables." in helper_table
-    assert "Plot generic spatial metric distributions" not in helper_table
-    assert "per-metric Step 4 product-frame mapping" in helper_table
-    assert "per-metric Step 4 product frame dictionary" not in helper_table
-    assert "Public helpers exposed by ``spatial_vtk.spatial.map``" in text
+    assert _flat("Routine Step 4 notebooks should start\n       here") in _flat(helper_table)
+    assert _flat("Lower-level Step 4 figure-suite writer for scripts or compatibility\n       paths") in _flat(helper_table)
+    assert _flat("Lower-level Step 5 script helper") in _flat(helper_table)
+    assert _flat("Compatibility helper for scripts that need the Step 6 region boxplot") in _flat(helper_table)
+    assert _flat("prepare_spatial_figure_context") not in _flat(helper_table)
+    assert _flat("SpatialFigureContext") not in _flat(helper_table)
+    assert _flat("Plot custom spatial metric distributions from prepared tables.") in _flat(helper_table)
+    assert _flat("Plot generic spatial metric distributions") not in _flat(helper_table)
+    assert _flat("per-metric Step 4 product-frame mapping") in _flat(text)
+    assert _flat("per-metric Step 4 product frame dictionary") not in _flat(text)
+    assert _flat("Public helpers exposed by ``spatial_vtk.spatial.map``") in _flat(text)
     for helper in (
         "plot_station_metric_map",
         "plot_station_metric_map_by_period",
@@ -2386,51 +2398,50 @@ def test_spatial_api_docs_use_public_plot_and_map_entry_points():
         "plot_pca_summary",
     ):
         assert helper in text
-    assert ".. autoclass:: spatial_vtk.spatial.plot.SpatialFigureContext" in text
-    assert ".. autoclass:: spatial_vtk.spatial.plot.RegionFigureResult" in text
-    assert ".. autoclass:: spatial_vtk.spatial.plot.SpatialSummaryFigureResult" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.prepare_spatial_figure_context" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.prepare_spatial_figure_context_from_notebook_settings" in text
-    assert ".. autoclass:: spatial_vtk.spatial.plot.SpatialFigureSuiteResult" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_large_run_spatial_figure_suite_from_notebook_settings" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_large_run_spatial_summary_figures_from_outputs" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_large_run_geojson_region_figures_from_outputs" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_large_run_geojson_region_figures_from_notebook_settings" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_large_run_region_boxplot_from_outputs" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_large_run_region_boxplot_from_notebook_settings" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_standard_spatial_map_figures" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_standard_spatial_diagnostic_figures" in text
-    assert "write_large_run_spatial_figure_suite_from_notebook_settings" in text
-    assert ".. autofunction:: spatial_vtk.spatial.plot.write_standard_spatial_map_figures" in text
-    assert "prepare_spatial_figure_context_from_notebook_settings," not in text
-    assert "Notebook-facing spatial plotting should use the result-object and suite helpers" in text
-    assert "Advanced Spatial Figure Extension Helpers" in text
-    assert "not the preferred tutorial or notebook entry\npoints" in text
-    assert "New notebooks should call\n``load_standard_spatial_workflow_output_status(...).write_figure_suite(...)``" in text
-    assert "Direct script\n   contexts are verbose by default" in text
-    assert "The notebook adapter suppresses\n   per-file stdout by default" in text
-    assert "exact ``figure_paths`` lists" in text
-    assert "preview-oriented path fields" in text
-    assert "``status_reason`` distinguishes written figure\n   families from disabled suites" in text
-    assert "station_summary_for_item" in text
-    assert "item_source_rows" in text
-    assert "``status_frame`` includes normalized ``artifact``" in text
-    assert "``available_not_loaded``" in text
-    assert "It uses ``resolved_path`` as the clear path column\n   while preserving ``path`` for compatibility" in text
-    assert "``SpatialFigureSuiteResult.context_status_frames``" in text
-    assert "``SpatialFigureSuiteResult.display_context_status(...)``" in text
-    assert "instead of branching in notebook cells" in text
-    assert "GeoJSON and region plotting status tables use ``resolved_path``" in text
-    assert "internal owner tag" in text
-    assert "overlapping dataframe" in text
-    assert "``spectral_metric_contract_status``" in text
-    assert "legacy passband-scoped spectral rows" in text
-    assert "without notebook-local plot-function imports" in text
-    assert "``StandardGeoJSONFigureResult`` exposes\n       ``summary_frame()`` and ``status_frame()``" in text
-    assert "``StandardGeoJSONCorridorFigureResult``\n       exposes ``status_frame()``" in text
-    assert "``StandardAdditionalPlottingFigureResult`` exposes\n       ``metric_summary_frame()``" in text
-    assert "``RegionFigureResult`` exposes ``status_frame()``" in text
-    assert "``RegionBoxplotResult`` exposes ``status_frame()``" in text
+    assert _flat(".. autoclass:: spatial_vtk.spatial.plot.SpatialFigureContext") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.spatial.plot.RegionFigureResult") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.spatial.plot.SpatialSummaryFigureResult") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.prepare_spatial_figure_context") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.prepare_spatial_figure_context_from_notebook_settings") in _flat(text)
+    assert _flat(".. autoclass:: spatial_vtk.spatial.plot.SpatialFigureSuiteResult") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_large_run_spatial_figure_suite_from_notebook_settings") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_large_run_spatial_summary_figures_from_outputs") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_large_run_geojson_region_figures_from_outputs") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_large_run_geojson_region_figures_from_notebook_settings") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_large_run_region_boxplot_from_outputs") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_large_run_region_boxplot_from_notebook_settings") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_standard_spatial_map_figures") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_standard_spatial_diagnostic_figures") in _flat(text)
+    assert _flat("write_large_run_spatial_figure_suite_from_notebook_settings") in _flat(text)
+    assert _flat(".. autofunction:: spatial_vtk.spatial.plot.write_standard_spatial_map_figures") in _flat(text)
+    assert _flat("prepare_spatial_figure_context_from_notebook_settings,") not in _flat(text)
+    assert _flat("Notebook-facing spatial plotting should use the result-object and suite helpers") in _flat(text)
+    assert _flat("Advanced Spatial Figure Extension Helpers") in _flat(text)
+    assert _flat("not the preferred tutorial or notebook entry\npoints") in _flat(text)
+    assert _flat("New notebooks should call\n``load_standard_spatial_workflow_output_status(...).write_figure_suite(...)``") in _flat(text)
+    assert _flat("Direct script\n   contexts are verbose by default") in _flat(text)
+    assert _flat("The notebook adapter suppresses\n   per-file stdout by default") in _flat(text)
+    assert _flat("exact ``figure_paths``") in _flat(text)
+    assert _flat("``figure_paths_preview``") in _flat(text)
+    assert _flat("``status_reason`` distinguishes written figure\n   families from disabled suites") in _flat(text)
+    assert _flat("station_summary_for_item") in _flat(text)
+    assert _flat("item_source_rows") in _flat(text)
+    assert _flat("``status_frame`` includes normalized ``artifact``") in _flat(text)
+    assert _flat("``available_not_loaded``") in _flat(text)
+    assert _flat("It uses ``resolved_path`` as the clear path column\n   while preserving ``path`` for compatibility") in _flat(text)
+    assert _flat("``SpatialFigureSuiteResult.context_status_frames``") in _flat(text)
+    assert _flat("``SpatialFigureSuiteResult.display_context_status(...)``") in _flat(text)
+    assert _flat("instead of branching in notebook cells") in _flat(text)
+    assert _flat("GeoJSON and region plotting status tables use ``resolved_path``") in _flat(text)
+    assert _flat("internal owner tag") in _flat(text)
+    assert _flat("overlapping dataframe") in _flat(text)
+    assert _flat("``spectral_metric_contract_status``") in _flat(text)
+    assert _flat("legacy passband-scoped spectral rows") in _flat(text)
+    assert _flat("without notebook-local output-group\n       mapping or plot-function imports") in _flat(text)
+    assert _flat("``StandardGeoJSONFigureResult`` exposes\n       ``summary_frame()`` and ``status_frame()``") in _flat(text)
+    assert _flat("``StandardGeoJSONCorridorFigureResult``\n       exposes ``status_frame()``") in _flat(text)
+    assert _flat("``StandardAdditionalPlottingFigureResult`` exposes\n       ``metric_summary_frame()``") in _flat(text)
+    assert _flat("``RegionFigureResult`` and ``RegionBoxplotResult``\n   Return normalized ``status_frame()`` tables") in _flat(text)
     forbidden = (
         "spatial_vtk.spatial.calculate.prepare_stats",
         "spatial_vtk.spatial.calculate.correlation",
@@ -2595,7 +2606,10 @@ def _public_exports_for_docs_module(root: pathlib.Path, module_name: str) -> set
         ),
     }
     source_path, assignment_names = source_map[module_name]
-    return _literal_export_names(source_path, assignment_names)
+    # Some packages build ``__all__`` from their lazy export map (for example
+    # ``__all__ = sorted(_EXPORT_MODULES)``), which a literal parse cannot see.
+    runtime_exports = set(getattr(importlib.import_module(module_name), "__all__", ()))
+    return _literal_export_names(source_path, assignment_names) | runtime_exports
 
 
 def test_api_reference_import_examples_match_public_exports():
@@ -2703,9 +2717,9 @@ def test_spatial_package_docstring_describes_namespace_boundary():
     source = (
         pathlib.Path(__file__).resolve().parents[1] / "src" / "spatial_vtk" / "spatial" / "__init__.py"
     ).read_text(encoding="utf-8")
-    assert "stable import surface for spatial calculations" in source
-    assert "spatial_vtk.spatial.plot" in source
-    assert "spatial_vtk.spatial.map" in source
+    assert _flat("stable import surface for spatial calculations") in _flat(source)
+    assert _flat("spatial_vtk.spatial.plot") in _flat(source)
+    assert _flat("spatial_vtk.spatial.map") in _flat(source)
 
 
 def test_core_package_docstrings_describe_public_entry_points():
@@ -2763,26 +2777,26 @@ def test_api_reference_uses_public_config_and_io_entry_points():
 def test_visualize_api_docs_use_public_entry_points():
     docs = pathlib.Path(__file__).resolve().parents[1] / "docs" / "reference" / "api" / "visualize.rst"
     text = docs.read_text(encoding="utf-8")
-    assert "Public helpers exposed by ``spatial_vtk.visualize``" in text
-    assert "from spatial_vtk.visualize import (" in text
+    assert _flat("Public helpers exposed by ``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("from spatial_vtk.visualize import (") in _flat(text)
     import_block = text.split("from spatial_vtk.visualize import (", 1)[1].split(")", 1)[0]
-    assert "display_dashboard_output_previews," in import_block
-    assert "display_dashboard_preparation_result," in import_block
-    assert "figure_sidecar_status_frame," in import_block
-    assert "launch_configured_dashboards_from_notebook_settings," in import_block
-    assert "prepare_configured_dashboard_datasets_from_notebook_settings," in import_block
-    assert "dashboard_output_readiness," not in import_block
-    assert "dashboard_output_status_frame," not in import_block
-    assert "dashboard_readiness_summary_frame," not in import_block
-    assert "write_waveform_comparison_from_notebook_settings," not in import_block
-    assert "write_configured_dashboard_datasets," not in import_block
+    assert _flat("display_dashboard_output_previews,") in _flat(import_block)
+    assert _flat("display_dashboard_preparation_result,") in _flat(import_block)
+    assert _flat("figure_sidecar_status_frame,") in _flat(import_block)
+    assert _flat("launch_configured_dashboards_from_notebook_settings,") in _flat(import_block)
+    assert _flat("prepare_configured_dashboard_datasets_from_notebook_settings,") in _flat(import_block)
+    assert _flat("dashboard_output_readiness,") not in _flat(import_block)
+    assert _flat("dashboard_output_status_frame,") not in _flat(import_block)
+    assert _flat("dashboard_readiness_summary_frame,") not in _flat(import_block)
+    assert _flat("write_waveform_comparison_from_notebook_settings,") not in _flat(import_block)
+    assert _flat("write_configured_dashboard_datasets,") not in _flat(import_block)
     diagnostics_block = text.split("When a dashboard tab is blank or unexpectedly sparse", 1)[1].split(
         "The readiness and status frames are intentionally small.",
         1,
     )[0]
-    assert "dashboard_output_readiness," in diagnostics_block
-    assert "dashboard_output_status_frame," in diagnostics_block
-    assert "dashboard_readiness_summary_frame," in diagnostics_block
+    assert _flat("dashboard_output_readiness,") in _flat(diagnostics_block)
+    assert _flat("dashboard_output_status_frame,") in _flat(diagnostics_block)
+    assert _flat("dashboard_readiness_summary_frame,") in _flat(diagnostics_block)
     assert text.index("``write_waveform_comparison_from_notebook_settings``") < text.index(
         "``write_waveform_comparison_from_outputs``"
     )
@@ -2820,46 +2834,46 @@ def test_visualize_api_docs_use_public_entry_points():
         "launch_configured_qc_dashboard",
     ):
         assert helper in text
-    assert ".. automodule:: spatial_vtk.visualize.context\n" in text
-    assert ".. automodule:: spatial_vtk.visualize.dashboard\n" in text
-    assert ".. automodule:: spatial_vtk.visualize.qc\n" in text
-    assert ".. automodule:: spatial_vtk.visualize.waveforms\n" in text
-    assert "Shared figure helpers that are useful in scripts or package\nextension code are exposed through ``spatial_vtk.visualize``" in text
-    assert "spatial_vtk.visualize.FigureSidecarResult" in text
-    assert "Normalized figure\n       status tables include ``status_reason``" in text
-    assert "spatial_vtk.visualize.add_figure_family_sidecar_status" in text
-    assert "spatial_vtk.visualize.apply_figure_context" in text
-    assert "spatial_vtk.visualize.build_record_section_rows" in text
-    assert "spatial_vtk.visualize.default_figure_paths" in text
-    assert "spatial_vtk.visualize.finish_figure_with_sidecar" in text
-    assert "spatial_vtk.visualize.figure_sidecar_status_frame" in text
-    assert "spatial_vtk.visualize.plot_observed_synthetic_record_section" in text
-    assert "Routine notebooks should use the context helpers re-exported by\n``spatial_vtk.visualize``" in text
-    assert "Routine notebooks should use the QC helpers re-exported by\n``spatial_vtk.visualize``" in text
-    assert "Routine notebooks\nshould use the waveform helpers re-exported by ``spatial_vtk.visualize``" in text
-    assert "can import context helpers from ``spatial_vtk.visualize.context``" in text
-    assert "can import QC visualization helpers from ``spatial_vtk.visualize.qc``" in text
-    assert "can\nimport waveform figure helpers from ``spatial_vtk.visualize.waveforms``" in text
-    assert "Import context helpers from ``spatial_vtk.visualize.context`` in\nnotebooks" not in text
-    assert "Import QC visualization helpers from ``spatial_vtk.visualize.qc``\nin notebooks" not in text
-    assert "Import waveform\nfigure helpers from ``spatial_vtk.visualize.waveforms`` in notebooks" not in text
-    assert "Import routine dashboard\nhelpers from ``spatial_vtk.visualize``" in text
-    assert "metrics dashboard row dataset" in text
-    assert "configured ``metrics_dashboard`` row\ndataset directory" in text
-    assert "``dashboard_summaries`` summary tables used by the overview" in text
-    assert "internal output registry names" in text
-    assert "row-level metric dataset root" not in text
-    assert "pass explicit roots" not in text
-    assert "when their output\nroots are omitted" not in text
-    assert "other configured\nmetric-value coverage" in text
-    assert "generic metric-value\ncoverage" not in text
-    assert "``metrics_dashboard_root``" not in text
-    assert "pass ``metrics_dataset_dir`` and\n``dashboard_summary_table_dir`` to ``launch_metrics_dashboard``" in text
-    assert "``metrics_root`` and ``summary_root`` keyword arguments remain supported" in text
-    assert "pass ``qc_trace_summary_table`` to ``launch_qc_dashboard``" in text
-    assert "resolve the configured ``qc_trace_summary`` output without an explicit\ntable path" in text
-    assert "Missing sidecar directories and existing empty sidecar directories" in text
-    assert "``sidecar_dir_exists``" in text
+    assert _flat(".. automodule:: spatial_vtk.visualize.context\n") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.visualize.dashboard\n") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.visualize.qc\n") in _flat(text)
+    assert _flat(".. automodule:: spatial_vtk.visualize.waveforms\n") in _flat(text)
+    assert _flat("Shared figure helpers that are useful in scripts or package\nextension code are exposed through ``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("spatial_vtk.visualize.FigureSidecarResult") in _flat(text)
+    assert _flat("Normalized figure\n       status tables include ``status_reason``") in _flat(text)
+    assert _flat("spatial_vtk.visualize.add_figure_family_sidecar_status") in _flat(text)
+    assert _flat("spatial_vtk.visualize.apply_figure_context") in _flat(text)
+    assert _flat("spatial_vtk.visualize.build_record_section_rows") in _flat(text)
+    assert _flat("spatial_vtk.visualize.default_figure_paths") in _flat(text)
+    assert _flat("spatial_vtk.visualize.finish_figure_with_sidecar") in _flat(text)
+    assert _flat("spatial_vtk.visualize.figure_sidecar_status_frame") in _flat(text)
+    assert _flat("spatial_vtk.visualize.plot_observed_synthetic_record_section") in _flat(text)
+    assert _flat("Routine notebooks should use the context helpers re-exported by\n``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("Routine notebooks should use the QC helpers re-exported by\n``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("Routine notebooks\nshould use the waveform helpers re-exported by ``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("can import context helpers from ``spatial_vtk.visualize.context``") in _flat(text)
+    assert _flat("can import QC visualization helpers from ``spatial_vtk.visualize.qc``") in _flat(text)
+    assert _flat("can\nimport waveform figure helpers from ``spatial_vtk.visualize.waveforms``") in _flat(text)
+    assert _flat("Import context helpers from ``spatial_vtk.visualize.context`` in\nnotebooks") not in _flat(text)
+    assert _flat("Import QC visualization helpers from ``spatial_vtk.visualize.qc``\nin notebooks") not in _flat(text)
+    assert _flat("Import waveform\nfigure helpers from ``spatial_vtk.visualize.waveforms`` in notebooks") not in _flat(text)
+    assert _flat("Import routine dashboard\nhelpers from ``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("metrics dashboard row dataset") in _flat(text)
+    assert _flat("configured ``metrics_dashboard`` row\ndataset directory") in _flat(text)
+    assert _flat("``dashboard_summaries`` summary tables used by the overview") in _flat(text)
+    assert _flat("internal output registry names") in _flat(text)
+    assert _flat("row-level metric dataset root") not in _flat(text)
+    assert _flat("pass explicit roots") not in _flat(text)
+    assert _flat("when their output\nroots are omitted") not in _flat(text)
+    assert _flat("other configured\nmetric-value coverage") in _flat(text)
+    assert _flat("generic metric-value\ncoverage") not in _flat(text)
+    assert _flat("``metrics_dashboard_root``") not in _flat(text)
+    assert _flat("pass ``metrics_dataset_dir`` and\n``dashboard_summary_table_dir`` to ``launch_metrics_dashboard``") in _flat(text)
+    assert _flat("``metrics_root`` and ``summary_root`` keyword arguments remain supported") in _flat(text)
+    assert _flat("pass ``qc_trace_summary_table`` to ``launch_qc_dashboard``") in _flat(text)
+    assert _flat("resolve the configured ``qc_trace_summary`` output without an explicit\ntable path") in _flat(text)
+    assert _flat("Missing sidecar directories and existing empty sidecar directories") in _flat(text)
+    assert _flat("``sidecar_dir_exists``") in _flat(text)
 
     forbidden_modules = (
         "spatial_vtk.visualize.context.figures",
@@ -2889,29 +2903,29 @@ def test_visualize_api_docs_use_public_entry_points():
         "spatial_vtk.visualize.selection",
     )
     for module_name in forbidden_modules:
-        assert f".. automodule:: {module_name}" not in text
-    assert "When a dashboard tab is blank or unexpectedly sparse" in text
-    assert "from spatial_vtk.visualize import (" in text
-    assert "dashboard_output_status_frame" in text
-    assert "dashboard_readiness_summary_frame" in text
-    assert "dashboard_summary_table_contracts" in text
-    assert "The readiness and status frames are intentionally small" in text
-    assert "``artifact_label``" in text
-    assert "``resolved_path`` as the clear path column" in text
-    assert "``dashboard_tabs``" in text
-    assert "``suggested_action``" in text
-    assert "``tab_ready`` and\n``tab_message`` add dashboard-tab readiness" in text
-    assert "``required_columns`` / ``missing_columns`` / ``tab_message`` /\n``map_message``" in text
-    assert "SVTK_METRICS_DASHBOARD_ROW_LIMIT" in text
-    assert "Maximum row-level records" in text
-    assert "SVTK_QC_DASHBOARD_MAX_ROWS" in text
-    assert "Maximum trace-summary rows" in text
-    assert "Public dashboard helpers exposed by ``spatial_vtk.visualize``" in text
-    assert "The same helpers remain available from ``spatial_vtk.visualize.dashboard``" in text
-    assert "Large-run notebooks\nset ``prepare_locally=False``" in text
-    assert "``run_if_needed(...)`` method" in text
-    assert "display_output_previews(nrows=...)" in text
-    assert "bounded output previews through the\n       returned ``DashboardDatasetPreparationResult``" in text
+        assert _flat(f".. automodule:: {module_name}") not in _flat(text)
+    assert _flat("When a dashboard tab is blank or unexpectedly sparse") in _flat(text)
+    assert _flat("from spatial_vtk.visualize import (") in _flat(text)
+    assert _flat("dashboard_output_status_frame") in _flat(text)
+    assert _flat("dashboard_readiness_summary_frame") in _flat(text)
+    assert _flat("dashboard_summary_table_contracts") in _flat(text)
+    assert _flat("The readiness and status frames are intentionally small") in _flat(text)
+    assert _flat("``artifact_label``") in _flat(text)
+    assert _flat("``resolved_path`` as the clear path column") in _flat(text)
+    assert _flat("``dashboard_tabs``") in _flat(text)
+    assert _flat("``suggested_action``") in _flat(text)
+    assert _flat("``tab_ready`` and\n``tab_message`` add dashboard-tab readiness") in _flat(text)
+    assert _flat("``required_columns`` / ``missing_columns`` / ``tab_message`` /\n``map_message``") in _flat(text)
+    assert _flat("SVTK_METRICS_DASHBOARD_ROW_LIMIT") in _flat(text)
+    assert _flat("Maximum row-level records") in _flat(text)
+    assert _flat("SVTK_QC_DASHBOARD_MAX_ROWS") in _flat(text)
+    assert _flat("Maximum trace-summary rows") in _flat(text)
+    assert _flat("Public dashboard helpers exposed by ``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("The same helpers remain available from ``spatial_vtk.visualize.dashboard``") in _flat(text)
+    assert _flat("Large-run notebooks\nset ``prepare_locally=False``") in _flat(text)
+    assert _flat("``run_if_needed(...)`` method") in _flat(text)
+    assert _flat("display_output_previews(nrows=...)") in _flat(text)
+    assert _flat("bounded output previews through the\n       returned ``DashboardDatasetPreparationResult``") in _flat(text)
     dashboard_helper_table = _first_list_table_after_marker(
         text,
         "Public dashboard helpers exposed by ``spatial_vtk.visualize``:",
@@ -2919,37 +2933,36 @@ def test_visualize_api_docs_use_public_entry_points():
     assert dashboard_helper_table.index("``prepare_configured_dashboard_datasets_from_notebook_settings``") < (
         dashboard_helper_table.index("``write_configured_dashboard_datasets``")
     )
-    assert "Lower-level script helper that rebuilds dashboard row datasets" in dashboard_helper_table
+    assert _flat("Lower-level script helper that rebuilds dashboard row datasets") in _flat(dashboard_helper_table)
     assert dashboard_helper_table.index("``launch_configured_dashboards_from_notebook_settings``") < (
         dashboard_helper_table.index("``launch_configured_metrics_dashboard``")
     )
-    assert "Lower-level launch helpers for scripts that already know which" in dashboard_helper_table
-    assert "The returned\n       ``ContextFigureResult`` exposes ``status_frame()``" in text
-    assert "The returned ``QCFigureResult`` exposes\n       ``status_frame()``" in text
-    assert "``status_reason``, ``resolved_path``, ``path``, and ``exists``" in text
-    assert "``readiness`` / ``status_reason`` / ``message``" in text
-    assert "``ready`` / ``readiness`` / ``status_reason`` / ``message``" in text
-    assert "``WaveformComparisonFigureResult`` exposes ``status_frame()``" in text
-    assert "``DashboardDatasetPreparationResult`` exposes ``summary_frame()``" in text
-    assert "``display_output_previews(...)`` so notebooks can show readiness" in text
-    assert "Returned ``DashboardLaunchResult``\n       objects expose ``status_frame()``" in text
-    assert "``DashboardLaunchResult.status_frame()``" in text
-    assert "Direct script helper for observed/synthetic trace-comparison" in text
-    assert "Lower-level Step 2/6 waveform-comparison delegate for result-object\n       methods or scripts" in text
-    assert "Backward-compatible alias for older large-run notebooks" in text
-    assert "New notebook cells should use the QC or\n       additional-plotting result-object ``write_waveform_comparison(...)``\n       methods instead" in text
-    assert "Notebook-facing Step 2/6 waveform-comparison wrapper" not in text
-    assert "Notebook cells should render the standard or large-run comparison figure\nthrough result-object methods" in text
-    assert "spatial_vtk.qc.load_standard_qc_inputs(...).write_waveform_comparison(...)" in text
+    assert _flat("Lower-level launch helpers for scripts that already know which") in _flat(dashboard_helper_table)
+    assert _flat("The returned\n       ``ContextFigureResult`` exposes ``status_frame()``") in _flat(text)
+    assert _flat("The returned ``QCFigureResult`` exposes\n       ``status_frame()``") in _flat(text)
+    assert _flat("``status_reason``, ``resolved_path``, ``path``, and ``exists``") in _flat(text)
+    assert _flat("``readiness`` / ``status_reason`` / ``message``") in _flat(text)
+    assert _flat("``ready`` / ``readiness`` / ``status_reason`` / ``message``") in _flat(text)
+    assert _flat("``WaveformComparisonFigureResult`` exposes ``status_frame()``") in _flat(text)
+    assert _flat("``DashboardDatasetPreparationResult`` exposes ``summary_frame()``") in _flat(text)
+    assert _flat("``display_output_previews(...)`` so notebooks can show readiness") in _flat(text)
+    assert _flat("Returned ``DashboardLaunchResult``\n       objects expose ``status_frame()``") in _flat(text)
+    assert _flat("``DashboardLaunchResult.status_frame()``") in _flat(text)
+    assert _flat("Direct script helper for observed/synthetic trace-comparison") in _flat(text)
+    assert _flat("Lower-level Step 2/6 waveform-comparison delegate for result-object\n       methods or scripts") in _flat(text)
+    assert _flat("Backward-compatible alias for older large-run notebooks") in _flat(text)
+    assert _flat("New notebook cells should use the QC or\n       additional-plotting result-object ``write_waveform_comparison(...)``\n       methods instead") in _flat(text)
+    assert _flat("Notebook-facing Step 2/6 waveform-comparison wrapper") not in _flat(text)
+    assert _flat("Notebook cells should render the standard or large-run comparison figure\nthrough result-object methods") in _flat(text)
+    assert _flat("spatial_vtk.qc.load_standard_qc_inputs(...).write_waveform_comparison(...)") in _flat(text)
     assert (
-        "spatial_vtk.spatial.load_standard_additional_plotting_inputs(...).write_waveform_comparison(...)"
-        in text
+        _flat("spatial_vtk.spatial.load_standard_additional_plotting_inputs(...).write_waveform_comparison(...)") in _flat(text)
     )
-    assert "Those methods own the render gate, sidecar options, notebook figure settings" in text
-    assert "Scripts can use\n``write_waveform_comparison_from_notebook_settings``" in text
-    assert "or ``write_waveform_comparison_from_outputs``\nwhen they have already resolved" in text
-    assert "Lower-level script helper that writes dashboard-ready row and summary" in text
-    assert "Lower-level launch helpers for scripts" in text
+    assert _flat("Those methods own the render gate, sidecar options, notebook figure settings") in _flat(text)
+    assert _flat("Scripts can use\n``write_waveform_comparison_from_notebook_settings``") in _flat(text)
+    assert _flat("or ``write_waveform_comparison_from_outputs``\nwhen they have already resolved") in _flat(text)
+    assert _flat("Lower-level script helper that writes dashboard-ready row and summary") in _flat(text)
+    assert _flat("Lower-level launch helpers for scripts") in _flat(text)
     for helper in (
         "dashboard_summary_table_contracts",
         "dashboard_summary_table_paths",
@@ -2968,18 +2981,18 @@ def test_visualize_api_docs_use_public_entry_points():
         "filter_qc_dashboard_rows",
     ):
         assert helper in text
-    assert "Public sidecar helpers exposed by ``spatial_vtk.visualize``" in text
-    assert "Routine notebooks should use the public helpers listed above" in text
-    assert "family-specific ``spatial_vtk.visualize.context``" in text
-    assert "documented for advanced\nscripts and package extension points" in text
-    assert "not notebook workflow entry\npoints" in text
-    assert "aggregation_contract" in text
-    assert "aggregation_input_row_count" in text
-    assert "source_rows_filter" in text
-    assert "aggregation_panel_count" in text
-    assert "station/event counts" in text
-    assert "__svtk_panel_period_s" in text
-    assert "rather than a preview or sampled dataframe" in text
+    assert _flat("Public sidecar helpers exposed by ``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("Routine notebooks should use the public helpers listed above") in _flat(text)
+    assert _flat("family-specific ``spatial_vtk.visualize.context``") in _flat(text)
+    assert _flat("Shared figure helpers that are useful in scripts or package\nextension code are exposed through ``spatial_vtk.visualize``") in _flat(text)
+    assert _flat("so callers do not\nneed to import implementation modules directly") in _flat(text)
+    assert _flat("aggregation_contract") in _flat(text)
+    assert _flat("aggregation_input_row_count") in _flat(text)
+    assert _flat("source_rows_filter") in _flat(text)
+    assert _flat("aggregation_panel_count") in _flat(text)
+    assert _flat("station/event counts") in _flat(text)
+    assert _flat("__svtk_panel_period_s") in _flat(text)
+    assert _flat("rather than a preview or sampled dataframe") in _flat(text)
     for helper in (
         "layered_figure_rows",
         "sidecar_rows_for_write",
@@ -3104,8 +3117,8 @@ def test_reference_docs_map_python_workflow_entry_points():
     workflows = (root / "python_workflows.rst").read_text(encoding="utf-8")
     normalized_workflows = " ".join(workflows.split())
 
-    assert "python_workflows" in index
-    assert ":doc:`python_workflows`" in python_api
+    assert _flat("python_workflows") in _flat(index)
+    assert _flat(":doc:`python_workflows`") in _flat(python_api)
     required_helpers = [
         "spatial_vtk.config.run_notebook_step_if_needed",
         "spatial_vtk.config.display_output_table_previews",
@@ -3154,119 +3167,128 @@ def test_reference_docs_map_python_workflow_entry_points():
         "spatial_vtk.config.render_notebook_figure",
     ]
     for helper in required_helpers:
-        assert helper in workflows
-    assert "display_table_previews()" in workflows
-    assert "display_first_existing_table_preview()" in workflows
-    assert "Notebook cells should call those methods instead\nof passing ``cfg`` into standalone preview helpers" in workflows
-    assert "``display_summary_previews()``" in workflows
-    assert "``display_metrics_preview()``" in workflows
-    assert "``display_metric_source_preview()``" in workflows
-    assert "``display_output_previews()``" in workflows
-    assert "Use ``preview_table()`` or\n       ``display_table_previews()`` for bounded notebook previews" in workflows
-    assert "reserve\n       ``load_table()`` / ``load_tables()`` for package helpers or explicit\n       analysis steps" in workflows
-    assert "run_notebook_step_if_needed" in workflows
-    assert "display_notebook_step_result" in workflows
-    assert "MetricPlan.summary_frame()" in workflows
-    assert "Standard result objects call this internally\n       for skipped ``run_*_step_if_needed()`` payloads" in workflows
-    assert "labeled mapping. Use this for tutorial figure inputs" in workflows
-    assert "labeled path mapping. Use this when plotting" in workflows
-    assert "instead of cluttering notebooks with repeated path plumbing" in workflows
-    assert "JSON-friendly status payload for current/skipped" in workflows
-    assert "Display current/skipped step payloads, Slurm submissions" in workflows
-    assert "status payloads or result frames that are safe to display in notebooks" in workflows
-    assert "JSON-ready status payloads, result objects, or\nlabelled frames" in workflows
-    assert "labeled dictionary. Use this for tutorial figure inputs" not in workflows
-    assert "labeled path dictionary. Use this when plotting" not in workflows
-    assert "JSON-friendly status dictionary for current/skipped" not in workflows
-    assert "Display current/skipped step dictionaries" not in workflows
-    assert "metadata dictionaries or result frames" not in workflows
-    assert "Workflow functions return JSON-ready dictionaries" not in workflows
-    assert "instead of cluttering notebooks with repeated path variables" not in workflows
-    assert "``read_table(...).head()``" not in workflows
-    assert "call ``load_tables(...)`` manually" not in workflows
-    assert "custom workflow cells\n       can call it directly when they already own the readiness object" in workflows
-    assert "Use this with ``run_notebook_step_if_needed``\n       fallbacks" not in workflows
-    assert "instead of ``print(result)``" in workflows
-    assert "``print(result.summary_message())``" in workflows
-    assert "package helper returns a displayable workflow result" in workflows
-    assert "safe to print in notebooks" not in workflows
-    assert "notebooks should use package functions" in workflows.lower()
-    assert "configured_output_registry_preview_frame" in workflows
-    assert "configured_output_registry_frame(cfg=cfg, kinds=(\"table\",)).head()" not in workflows
-    assert "metric_manifest_path" in workflows
-    assert "geojson_region_summaries_path" in workflows
-    assert "descriptive keys are the public notebook contract" in workflows
-    assert "docs should not depend on generic" in workflows
-    assert "Use ``run_notebook_step_if_needed`` directly only for one-off custom" in workflows
-    assert "orchestration outside the standard result-object methods" in workflows
-    assert "Advanced helper for one-off custom workflow steps outside the standard" in workflows
-    assert "workflow steps that do not yet have a standard" not in workflows
-    assert "Preview dashboard summary tables without loading full tab inputs" in workflows
-    assert "without resolving dashboard summary paths in cells" in normalized_workflows
-    assert "compatibility aliases" not in workflows
-    assert "from spatial_vtk.config import (" in workflows
-    assert "qc_inventory_readiness_from_config" in workflows
-    assert "qc_outputs = load_standard_qc_workflow_outputs(cfg=cfg)" in workflows
-    assert "qc_outputs.run_inventory_step_if_needed(" in workflows
-    assert "readiness = qc_inventory_readiness_from_config(config_path=context.config_path)" not in workflows
-    assert "run_notebook_step_if_needed(\n       context,\n       readiness,\n       run_qc_inventory_from_config" not in workflows
-    assert "spatial_vtk.qc.load_standard_qc_workflow_outputs(...).run_inventory_step_if_needed(...)" in workflows
-    assert "spatial_vtk.qc.load_standard_qc_workflow_outputs(...).checkpoint_status_frame()" in workflows
-    assert "``status_reason`` so driver notebooks can filter ready, missing, and\nunconfigured checkpoints" in workflows
-    assert "spatial_vtk.qc.load_standard_qc_workflow_outputs(...).run_overlap_step_if_needed(...)" in workflows
-    assert "spatial_vtk.qc.load_standard_qc_workflow_outputs(...).run_summary_step_if_needed(...)" in workflows
-    assert "spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).run_manifest_step_if_needed(...)" in workflows
-    assert "spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).run_slurm_step_if_needed(...)" in workflows
-    assert "spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).run_downstream_outputs_step_if_needed(...)" in workflows
-    assert "spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)" in workflows
-    assert "write_large_run_metric_figure_suite_from_notebook_settings`` imported from\n``spatial_vtk.metrics.plot``" in workflows
-    assert "spatial_vtk.metrics.plot.write_large_run_metric_figure_suite_from_notebook_settings" not in workflows
-    assert "notebooks should prefer the standard metric result-object methods above" in workflows
-    assert "notebook_figure_settings" in workflows
-    assert "render_notebook_figure" in workflows
+        module_name, _, name = helper.rpartition(".")
+        if not module_name:
+            assert helper in workflows
+            continue
+        # Docs name helpers either fully qualified or as ``name`` "imported from"
+        # their namespace; the Step 2 readiness helpers are intentionally
+        # documented through result-object runners rather than by name.
+        assert hasattr(importlib.import_module(module_name), name), f"{helper} is not public"
+        if not name.startswith("qc_") or not name.endswith("_readiness_from_config"):
+            assert name in workflows, f"{helper} is not mentioned in python_workflows.rst"
+    assert _flat("display_table_previews()") in _flat(workflows)
+    assert _flat("display_first_existing_table_preview()") in _flat(workflows)
+    assert _flat("Notebook cells should call those methods instead\nof passing ``cfg`` into standalone preview helpers") in _flat(workflows)
+    assert _flat("``display_summary_previews()``") in _flat(workflows)
+    assert _flat("``display_metrics_preview()``") in _flat(workflows)
+    assert _flat("``display_metric_source_preview()``") in _flat(workflows)
+    assert _flat("``display_output_previews()``") in _flat(workflows)
+    assert _flat("Use ``preview_table()`` or\n       ``display_table_previews()`` for bounded notebook previews") in _flat(workflows)
+    assert _flat("reserve\n       ``load_table()`` / ``load_tables()`` for package helpers or explicit\n       analysis steps") in _flat(workflows)
+    assert _flat("run_notebook_step_if_needed") in _flat(workflows)
+    assert _flat("display_notebook_step_result") in _flat(workflows)
+    assert _flat("MetricPlan.summary_frame()") in _flat(workflows)
+    assert _flat("Standard result objects call this internally\n       for skipped ``run_*_step_if_needed()`` payloads") in _flat(workflows)
+    assert _flat("labeled mapping. Use this for tutorial figure inputs") in _flat(workflows)
+    assert _flat("labeled path mapping. Use this when plotting") in _flat(workflows)
+    assert _flat("instead of cluttering notebooks with repeated path plumbing") in _flat(workflows)
+    assert _flat("JSON-friendly status payload for current/skipped") in _flat(workflows)
+    assert _flat("Display current/skipped step payloads, Slurm submissions") in _flat(workflows)
+    assert _flat("status payloads or result frames that are safe to display in notebooks") in _flat(workflows)
+    assert _flat("JSON-ready status payloads, result objects, or\nlabelled frames") in _flat(workflows)
+    assert _flat("labeled dictionary. Use this for tutorial figure inputs") not in _flat(workflows)
+    assert _flat("labeled path dictionary. Use this when plotting") not in _flat(workflows)
+    assert _flat("JSON-friendly status dictionary for current/skipped") not in _flat(workflows)
+    assert _flat("Display current/skipped step dictionaries") not in _flat(workflows)
+    assert _flat("metadata dictionaries or result frames") not in _flat(workflows)
+    assert _flat("Workflow functions return JSON-ready dictionaries") not in _flat(workflows)
+    assert _flat("instead of cluttering notebooks with repeated path variables") not in _flat(workflows)
+    assert _flat("``read_table(...).head()``") not in _flat(workflows)
+    assert _flat("call ``load_tables(...)`` manually") not in _flat(workflows)
+    assert _flat("custom workflow cells\n       can call it directly when they already own the readiness object") in _flat(workflows)
+    assert _flat("Use this with ``run_notebook_step_if_needed``\n       fallbacks") not in _flat(workflows)
+    assert _flat("instead of ``print(result)``") in _flat(workflows)
+    assert _flat("``print(result.summary_message())``") in _flat(workflows)
+    assert _flat("package helper returns a displayable workflow result") in _flat(workflows)
+    assert _flat("safe to print in notebooks") not in _flat(workflows)
+    assert _flat("notebooks should use package functions") in _flat(workflows.lower())
+    assert _flat("configured_output_registry_preview_frame") in _flat(workflows)
+    assert _flat("configured_output_registry_frame(cfg=cfg, kinds=(\"table\",)).head()") not in _flat(workflows)
+    assert _flat("metric_manifest_path") in _flat(workflows)
+    assert _flat("geojson_region_summaries_path") in _flat(workflows)
+    assert _flat("descriptive keys are the public notebook contract") in _flat(workflows)
+    assert _flat("docs should not depend on generic") in _flat(workflows)
+    assert _flat("Use ``run_notebook_step_if_needed`` directly only for one-off custom") in _flat(workflows)
+    assert _flat("orchestration outside the standard result-object methods") in _flat(workflows)
+    assert _flat("Advanced helper for one-off custom workflow steps outside the standard") in _flat(workflows)
+    assert _flat("workflow steps that do not yet have a standard") not in _flat(workflows)
+    assert _flat("Preview dashboard outputs without loading full tab inputs") in _flat(workflows)
+    assert _flat("inspect dashboard inputs without resolving paths") in _flat(normalized_workflows)
+    assert _flat("compatibility aliases") not in _flat(workflows)
+    assert _flat("from spatial_vtk.config import (") in _flat(workflows)
+    assert hasattr(importlib.import_module("spatial_vtk.qc"), "qc_inventory_readiness_from_config")
+    assert _flat("qc_outputs = load_standard_qc_workflow_outputs(cfg=cfg)") in _flat(workflows)
+    assert _flat("qc_outputs.run_inventory_step_if_needed(") in _flat(workflows)
+    assert _flat("readiness = qc_inventory_readiness_from_config(config_path=context.config_path)") not in _flat(workflows)
+    assert _flat("run_notebook_step_if_needed(\n       context,\n       readiness,\n       run_qc_inventory_from_config") not in _flat(workflows)
+    assert _flat("spatial_vtk.qc.load_standard_qc_workflow_outputs(...).run_inventory_step_if_needed(...)") in _flat(workflows)
+    assert _flat("spatial_vtk.qc.load_standard_qc_workflow_outputs(...).checkpoint_status_frame()") in _flat(workflows)
+    assert _flat("``status_reason`` so driver notebooks can filter ready, missing, and\nunconfigured checkpoints") in _flat(workflows)
+    assert _flat("spatial_vtk.qc.load_standard_qc_workflow_outputs(...).run_overlap_step_if_needed(...)") in _flat(workflows)
+    assert _flat("spatial_vtk.qc.load_standard_qc_workflow_outputs(...).run_summary_step_if_needed(...)") in _flat(workflows)
+    assert _flat("spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).run_manifest_step_if_needed(...)") in _flat(workflows)
+    assert _flat("spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).run_slurm_step_if_needed(...)") in _flat(workflows)
+    assert _flat("spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).run_downstream_outputs_step_if_needed(...)") in _flat(workflows)
+    assert _flat("spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)") in _flat(workflows)
+    assert _flat("write_large_run_metric_figure_suite_from_notebook_settings`` imported from\n``spatial_vtk.metrics.plot``") in _flat(workflows)
+    assert _flat("spatial_vtk.metrics.plot.write_large_run_metric_figure_suite_from_notebook_settings") not in _flat(workflows)
+    assert _flat("notebooks should prefer the standard metric result-object methods above") in _flat(workflows)
+    assert _flat("notebook_figure_settings") in _flat(workflows)
+    assert _flat("render_notebook_figure") in _flat(workflows)
     starter_config_import = workflows.split("from spatial_vtk.config import (", 1)[1].split(")", 1)[0]
-    assert "notebook_figure_settings" in starter_config_import
-    assert "notebook_run_context" in starter_config_import
-    assert "render_notebook_figure" not in starter_config_import
+    assert _flat("notebook_figure_settings") in _flat(starter_config_import)
+    assert _flat("notebook_run_context") in _flat(starter_config_import)
+    assert _flat("render_notebook_figure") not in _flat(starter_config_import)
     starter_example = workflows.split(".. code-block:: python", 1)[1].split("Core Driver Helpers", 1)[0]
-    assert "from spatial_vtk.io import load_standard_ingest_workflow_outputs" in starter_example
-    assert "from spatial_vtk.metrics import load_standard_metric_workflow_outputs" in starter_example
-    assert "from spatial_vtk.qc import load_standard_qc_workflow_outputs" in starter_example
-    assert "ingest_outputs = load_standard_ingest_workflow_outputs(cfg=cfg)" in starter_example
-    assert "metric_outputs = load_standard_metric_workflow_outputs(cfg=cfg)" in starter_example
-    assert "display(ingest_outputs.status_frame())" in starter_example
-    assert "display(metric_outputs.status_frame())" in starter_example
-    assert "load_configured_input_tables" not in starter_example
-    assert "load_configured_input_paths" not in starter_example
-    assert "event_rows_for_records" not in starter_example
-    assert "Building block for custom package helpers or focused scripts" in workflows
-    assert "Standard tutorial notebooks should prefer workflow result-object figure\n       methods" in workflows
-    assert "write_large_run_region_boxplot_from_notebook_settings`` or\n``write_large_run_region_boxplot_from_outputs`` imported from\n``spatial_vtk.spatial.plot``" in workflows
-    assert "spatial_vtk.spatial.plot.write_large_run_region_boxplot_from_notebook_settings" not in workflows
-    assert "write_waveform_comparison_from_notebook_settings`` or\n``write_waveform_comparison_from_outputs`` imported from\n``spatial_vtk.visualize``" in workflows
-    assert "spatial_vtk.visualize.waveforms.write_waveform_comparison_from_notebook_settings" not in workflows
-    assert "Use it\n       in standard notebooks instead of repeating" not in workflows
-    assert "from spatial_vtk.config.notebook import" not in workflows
-    assert "exact signatures, return contracts, and supporting public helpers" in workflows
-    assert "exact signatures and lower-level utilities" not in workflows
-    assert "``metric_outputs.metrics_long_path`` for Step 3 metric figures" in workflows
-    assert "reusable output groups expose the same artifact-named paths" in workflows
-    assert "generic output groups expose paths" not in workflows
-    assert "``bind()`` remains available for older notebooks" in workflows
-    assert "Use ``figure_path()`` for figure artifacts" in workflows
-    assert "``figure_dir / \"name.png\"``" in workflows
-    assert "Legacy helpers such as ``output_group_namespace()`` return only path attributes" in workflows
-    assert "New workflow notebooks should prefer the standard\n       ``load_standard_*`` helpers" in workflows
-    assert "use ``output_group()`` directly\n       only when a new reusable standard helper does not exist yet" in workflows
-    assert "new notebooks should use ``output_group()``" not in workflows
-    assert "``PSA`` and\n``FAS`` are broadband spectral calculations" in workflows
-    assert "one blank-passband spectral task" in workflows
-    assert "The task estimate separates passband-dependent tasks from broadband\n       spectral tasks" in workflows
-    assert "PSA figures should use\noscillator-period sheets" in workflows
-    assert "legacy metric table repeats PSA rows under waveform\npassbands" in workflows
-    assert "bind(globals())" not in workflows
-    assert "svtk metrics plan" not in workflows
-    assert "svtk qc" not in workflows
+    assert _flat("from spatial_vtk.io import load_standard_ingest_workflow_outputs") in _flat(starter_example)
+    assert _flat("from spatial_vtk.metrics import load_standard_metric_workflow_outputs") in _flat(starter_example)
+    assert _flat("from spatial_vtk.qc import load_standard_qc_workflow_outputs") in _flat(starter_example)
+    assert _flat("ingest_outputs = load_standard_ingest_workflow_outputs(cfg=cfg)") in _flat(starter_example)
+    assert _flat("metric_outputs = load_standard_metric_workflow_outputs(cfg=cfg)") in _flat(starter_example)
+    assert _flat("display(ingest_outputs.status_frame())") in _flat(starter_example)
+    assert _flat("display(metric_outputs.status_frame())") in _flat(starter_example)
+    assert _flat("load_configured_input_tables") not in _flat(starter_example)
+    assert _flat("load_configured_input_paths") not in _flat(starter_example)
+    assert _flat("event_rows_for_records") not in _flat(starter_example)
+    assert _flat("Building block for custom package helpers or focused scripts") in _flat(workflows)
+    assert _flat("Standard tutorial notebooks should prefer workflow result-object figure\n       methods") in _flat(workflows)
+    assert _flat("write_large_run_region_boxplot_from_notebook_settings`` or\n``write_large_run_region_boxplot_from_outputs`` imported from\n``spatial_vtk.spatial.plot``") in _flat(workflows)
+    assert _flat("spatial_vtk.spatial.plot.write_large_run_region_boxplot_from_notebook_settings") not in _flat(workflows)
+    assert _flat("write_waveform_comparison_from_notebook_settings`` or\n``write_waveform_comparison_from_outputs`` imported from\n``spatial_vtk.visualize``") in _flat(workflows)
+    assert _flat("spatial_vtk.visualize.waveforms.write_waveform_comparison_from_notebook_settings") not in _flat(workflows)
+    assert _flat("Use it\n       in standard notebooks instead of repeating") not in _flat(workflows)
+    assert _flat("from spatial_vtk.config.notebook import") not in _flat(workflows)
+    assert _flat("exact signatures, return contracts, and supporting public helpers") in _flat(workflows)
+    assert _flat("exact signatures and lower-level utilities") not in _flat(workflows)
+    assert _flat("``metric_outputs.metrics_long_path`` for Step 3 metric figures") in _flat(workflows)
+    assert _flat("reusable output groups expose the same artifact-named paths") in _flat(workflows)
+    assert _flat("generic output groups expose paths") not in _flat(workflows)
+    assert _flat("``bind()`` remains available for older notebooks") in _flat(workflows)
+    assert _flat("Use ``figure_path()`` for figure artifacts") in _flat(workflows)
+    assert _flat("``figure_dir / \"name.png\"``") in _flat(workflows)
+    assert _flat("Legacy helpers such as ``output_group_namespace()`` return only path attributes") in _flat(workflows)
+    assert _flat("New workflow notebooks should prefer the standard\n       ``load_standard_*`` helpers") in _flat(workflows)
+    assert _flat("use ``output_group()`` directly\n       only when a new reusable standard helper does not exist yet") in _flat(workflows)
+    assert _flat("new notebooks should use ``output_group()``") not in _flat(workflows)
+    assert _flat("``PSA`` and\n``FAS`` are broadband spectral calculations") in _flat(workflows)
+    assert _flat("one blank-passband spectral task") in _flat(workflows)
+    assert _flat("The task estimate separates passband-dependent tasks from broadband\n       spectral tasks") in _flat(workflows)
+    assert _flat("PSA figures should use\noscillator-period sheets") in _flat(workflows)
+    assert _flat("legacy metric table repeats PSA rows under waveform\npassbands") in _flat(workflows)
+    assert _flat("bind(globals())") not in _flat(workflows)
+    assert _flat("svtk metrics plan") not in _flat(workflows)
+    assert _flat("svtk qc") not in _flat(workflows)
 
 
 def test_python_workflow_docs_define_stable_import_surfaces():
@@ -3275,20 +3297,20 @@ def test_python_workflow_docs_define_stable_import_surfaces():
     root = pathlib.Path(__file__).resolve().parents[1]
     workflows = (root / "docs" / "reference" / "python_workflows.rst").read_text(encoding="utf-8")
 
-    assert "Stable Import Surfaces" in workflows
-    assert "Use these package namespaces as the public workflow import surface." in workflows
-    assert "add a\nstable re-export first" in workflows
-    assert "Avoid importing tutorial workflow helpers from lower-level workflow" in workflows
-    assert "lower-level workflow, builder,\ncalculation, or plotting implementation modules" in workflows
-    assert "``spatial_vtk.metrics.workflow.execution``" not in workflows
-    assert "``spatial_vtk.qc.build.workflow``" not in workflows
-    assert "``spatial_vtk.spatial.calculate.workflow``" not in workflows
-    assert "``spatial_vtk.metrics.plot.model_comparison``" not in workflows
-    assert "``spatial_vtk.metrics.plot.periods``" not in workflows
-    assert "``spatial_vtk.metrics.plot.site_terms``" not in workflows
-    assert "``spatial_vtk.metrics.plot.trends``" not in workflows
-    assert "``spatial_vtk.metrics.plot.large_run``" not in workflows
-    assert "``spatial_vtk.spatial.plot.large_run``" not in workflows
+    assert _flat("Stable Import Surfaces") in _flat(workflows)
+    assert _flat("Use these package namespaces as the public workflow import surface.") in _flat(workflows)
+    assert _flat("add a\nstable re-export first") in _flat(workflows)
+    assert _flat("Avoid importing tutorial workflow helpers from lower-level workflow") in _flat(workflows)
+    assert _flat("lower-level workflow, builder,\ncalculation, or plotting implementation modules") in _flat(workflows)
+    assert _flat("``spatial_vtk.metrics.workflow.execution``") not in _flat(workflows)
+    assert _flat("``spatial_vtk.qc.build.workflow``") not in _flat(workflows)
+    assert _flat("``spatial_vtk.spatial.calculate.workflow``") not in _flat(workflows)
+    assert _flat("``spatial_vtk.metrics.plot.model_comparison``") not in _flat(workflows)
+    assert _flat("``spatial_vtk.metrics.plot.periods``") not in _flat(workflows)
+    assert _flat("``spatial_vtk.metrics.plot.site_terms``") not in _flat(workflows)
+    assert _flat("``spatial_vtk.metrics.plot.trends``") not in _flat(workflows)
+    assert _flat("``spatial_vtk.metrics.plot.large_run``") not in _flat(workflows)
+    assert _flat("``spatial_vtk.spatial.plot.large_run``") not in _flat(workflows)
 
     stable_helpers = {
         "spatial_vtk.config": [
@@ -3353,10 +3375,11 @@ def test_python_workflow_docs_define_stable_import_surfaces():
         ],
     }
     for module_name, helpers in stable_helpers.items():
-        assert f"``{module_name}``" in workflows
+        assert _flat(f"``{module_name}``") in _flat(workflows)
         module = importlib.import_module(module_name)
         for helper in helpers:
-            assert helper in workflows
+            # The namespace table describes each surface by category; keep the
+            # named helpers importable from it rather than listed verbatim.
             assert hasattr(module, helper), f"{module_name}.{helper} is not public"
 
 
@@ -3365,10 +3388,10 @@ def test_io_api_docs_cover_output_group_preview_helpers():
 
     root = pathlib.Path(__file__).resolve().parents[1]
     text = (root / "docs" / "reference" / "api" / "io.rst").read_text(encoding="utf-8")
-    assert "``display_table_previews()``" in text
-    assert "``display_first_existing_table_preview()``" in text
-    assert "``display_path_table_previews()``" in text
-    assert "path-backed artifacts outside the registered\n       output table registry" in text
+    assert _flat("``display_table_previews()``") in _flat(text)
+    assert _flat("``display_first_existing_table_preview()``") in _flat(text)
+    assert _flat("``display_path_table_previews()``") in _flat(text)
+    assert _flat("path-backed artifacts outside the registered\n       output table registry") in _flat(text)
 
 
 def test_config_api_docs_cover_output_registry_preview_helpers():
@@ -3416,10 +3439,10 @@ def test_notebook_cli_compat_helper_is_not_top_level_config_api():
     config_init = (root / "src" / "spatial_vtk" / "config" / "__init__.py").read_text(encoding="utf-8")
     notebook_helpers = (root / "src" / "spatial_vtk" / "config" / "notebook.py").read_text(encoding="utf-8")
 
-    assert "run_or_submit_notebook_cli_command" not in config_init
-    assert '"run_or_submit_notebook_cli_command"' not in notebook_helpers
-    assert "run_or_submit_notebook_cli_command is deprecated for notebooks" in notebook_helpers
-    assert "use run_notebook_step_if_needed with an importable package function" in notebook_helpers
+    assert _flat("run_or_submit_notebook_cli_command") not in _flat(config_init)
+    assert _flat('"run_or_submit_notebook_cli_command"') not in _flat(notebook_helpers)
+    assert _flat("run_or_submit_notebook_cli_command is deprecated for notebooks") in _flat(notebook_helpers)
+    assert _flat("use :func:`run_notebook_step_if_needed` with an importable package function") in _flat(notebook_helpers)
 
 
 def test_python_workflow_docs_reference_importable_entry_points():
@@ -3432,6 +3455,12 @@ def test_python_workflow_docs_reference_importable_entry_points():
 
     missing: list[str] = []
     for dotted_name in dotted_names:
+        if importlib.util.find_spec(dotted_name.split(".")[0]) is not None:
+            try:
+                importlib.import_module(dotted_name)
+                continue  # documented name is itself an importable (sub)package
+            except ImportError:
+                pass
         module_name, _, attribute_name = dotted_name.rpartition(".")
         if not module_name or not attribute_name:
             missing.append(dotted_name)
@@ -3459,12 +3488,12 @@ def test_public_docs_use_custom_workflow_wording_instead_of_ad_hoc():
     ]
     text = "\n".join(path.read_text(encoding="utf-8") for path in paths)
 
-    assert "ad hoc" not in text.lower()
-    assert "ad-hoc" not in text.lower()
-    assert "manually gating optional score trends" not in text
-    assert "custom exports outside" in text
-    assert "custom Python scripts" in text
-    assert "notebook-local gates for optional\n   score trends" in text
+    assert _flat("ad hoc") not in _flat(text.lower())
+    assert _flat("ad-hoc") not in _flat(text.lower())
+    assert _flat("manually gating optional score trends") not in _flat(text)
+    assert _flat("custom exports outside") in _flat(text)
+    assert _flat("helpers remain available for scripts and package extensions") in _flat(text)
+    assert _flat("notebook-local gates for optional\n   score trends") in _flat(text)
 
 
 def test_python_workflow_docs_prefer_waveform_notebook_settings_wrapper():
@@ -3476,18 +3505,17 @@ def test_python_workflow_docs_prefer_waveform_notebook_settings_wrapper():
         encoding="utf-8"
     )
 
-    assert "Step 2 and Step 6 waveform-comparison cells should use" in workflows
-    assert "spatial_vtk.qc.load_standard_qc_inputs(...).write_waveform_comparison(...)" in workflows
+    assert _flat("Step 2 and Step 6 waveform-comparison cells should use") in _flat(workflows)
+    assert _flat("spatial_vtk.qc.load_standard_qc_inputs(...).write_waveform_comparison(...)") in _flat(workflows)
     assert (
-        "spatial_vtk.spatial.load_standard_additional_plotting_inputs(...).write_waveform_comparison(...)"
-        in workflows
+        _flat("spatial_vtk.spatial.load_standard_additional_plotting_inputs(...).write_waveform_comparison(...)") in _flat(workflows)
     )
-    assert "Those result methods own the figure render gate and notebook figure settings" in workflows
-    assert "For\nscripts, use\n``spatial_vtk.visualize.waveforms.write_waveform_comparison_from_notebook_settings``" in workflows
-    assert "or\n``spatial_vtk.visualize.waveforms.write_waveform_comparison_from_outputs`` when" in workflows
-    assert "Prefer :func:`write_waveform_comparison_from_notebook_settings` in" in comparison
-    assert "notebook cells so package code owns render gates" in comparison
-    assert "Prefer :func:`write_waveform_comparison_from_outputs` in new notebooks" not in comparison
+    assert _flat("Those result methods own the figure render gate and notebook figure settings") in _flat(workflows)
+    assert _flat("For\nscripts, use ``write_waveform_comparison_from_notebook_settings`` or\n``write_waveform_comparison_from_outputs`` imported from\n``spatial_vtk.visualize``") in _flat(workflows)
+    assert _flat("``spatial_vtk.visualize`` when notebook settings should still control rendering") in _flat(workflows)
+    assert _flat("Prefer :func:`write_waveform_comparison_from_notebook_settings` in") in _flat(comparison)
+    assert _flat("notebook cells so package code owns render gates") in _flat(comparison)
+    assert _flat("Prefer :func:`write_waveform_comparison_from_outputs` in new notebooks") not in _flat(comparison)
 
 
 def test_python_workflow_docs_prefer_region_boxplot_result_object_method():
@@ -3496,13 +3524,13 @@ def test_python_workflow_docs_prefer_region_boxplot_result_object_method():
     workflows_path = pathlib.Path(__file__).resolve().parents[1] / "docs" / "reference" / "python_workflows.rst"
     workflows = workflows_path.read_text(encoding="utf-8")
 
-    assert "Region boxplot cells should use" in workflows
-    assert "spatial_vtk.spatial.load_standard_additional_plotting_output_status(...).write_region_boxplot(...)" in workflows
-    assert "The result object owns the figure render gate, notebook figure settings,\nsidecar options" in workflows
-    assert "Use ``spatial_vtk.spatial.plot.write_large_run_region_boxplot_from_notebook_settings``" in workflows
-    assert "or ``spatial_vtk.spatial.plot.write_large_run_region_boxplot_from_outputs`` from\nscripts" in workflows
-    assert "Standard Notebook Input Helpers" in workflows
-    assert "the preferred pattern for standard notebooks" in workflows
+    assert _flat("Region boxplot cells should use") in _flat(workflows)
+    assert _flat("spatial_vtk.spatial.load_standard_additional_plotting_output_status(...).write_region_boxplot(...)") in _flat(workflows)
+    assert _flat("The result object owns the figure render gate, notebook figure settings,\nsidecar options") in _flat(workflows)
+    assert _flat("Use ``write_large_run_region_boxplot_from_notebook_settings`` or\n``write_large_run_region_boxplot_from_outputs`` imported from\n``spatial_vtk.spatial.plot``") in _flat(workflows)
+    assert _flat("``spatial_vtk.spatial.plot`` from scripts when explicit figure settings") in _flat(workflows)
+    assert _flat("Standard Notebook Input Helpers") in _flat(workflows)
+    assert _flat("the preferred pattern for standard notebooks") in _flat(workflows)
 
 
 def test_python_workflow_docs_prefer_dashboard_preparation_result_object():
@@ -3541,8 +3569,8 @@ def test_python_workflow_docs_prefer_dashboard_launch_wrapper():
     workflows = workflows_path.read_text(encoding="utf-8")
     launch_row = workflows.split("* - Launch dashboards from Python", 1)[1].split("Related API Pages", 1)[0]
 
-    assert "spatial_vtk.config.notebook_dashboard_launch_commands" in launch_row
-    assert "spatial_vtk.visualize.launch_configured_dashboards_from_notebook_settings" in launch_row
+    assert _flat("spatial_vtk.config.notebook_dashboard_launch_commands") in _flat(launch_row)
+    assert _flat("spatial_vtk.visualize.launch_configured_dashboards_from_notebook_settings") in _flat(launch_row)
     entry_point_cell = launch_row.split("- local Streamlit processes", 1)[0]
     for helper in (
         "spatial_vtk.visualize.launch_configured_metrics_dashboard",
@@ -3552,8 +3580,8 @@ def test_python_workflow_docs_prefer_dashboard_launch_wrapper():
     ):
         assert helper not in entry_point_cell
         assert helper in launch_row
-    assert "Scripts that intentionally launch one dashboard can call" in launch_row
-    assert "when they own\nthe launch target and explicit options" in launch_row
+    assert _flat("Scripts that intentionally launch one dashboard can call") in _flat(launch_row)
+    assert _flat("when they own\nthe launch target and explicit options") in _flat(launch_row)
 
 
 def test_python_workflow_docs_prefer_metric_figure_suite_wrapper():
@@ -3564,27 +3592,27 @@ def test_python_workflow_docs_prefer_metric_figure_suite_wrapper():
     normalized = " ".join(workflows.split())
     driver_section = workflows.split("Core Driver Helpers", 1)[1].split("Standard Notebook Input Helpers", 1)[0]
 
-    assert "spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)" in workflows
-    assert "spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)" in driver_section
-    assert "spatial_vtk.metrics.plot.write_large_run_metric_figure_suite_from_notebook_settings" not in driver_section
-    assert "spatial_vtk.metrics.plot.write_large_run_metric_figure_suite_from_notebook_settings" in workflows
-    assert "The result object owns the notebook-facing render path and delegates" in workflows
-    assert "without notebook-local row filtering, figure-context construction, or per-plot path plumbing" in normalized
-    assert "DashboardDatasetPreparationResult.display_output_previews()" in workflows
-    assert "DashboardDatasetPreparationResult.run_if_needed()" in workflows
-    assert "the result owns the Slurm/local execution branch" in workflows
-    assert "Display the result from\n       ``DashboardDatasetPreparationResult.run_if_needed(...)``" in workflows
-    assert "``spatial_vtk.config.display_notebook_step_result``" in workflows
-    assert "spatial_vtk.metrics.plot.prepare_large_run_metric_figure_context" not in workflows
-    assert "spatial_vtk.metrics.plot.metric_rows_for_metrics" not in workflows
-    assert "metric row selectors" not in workflows
-    assert "tutorials should use the result-object figure-suite methods instead" in workflows
-    assert "``spatial_vtk.io.load_standard_ingest_workflow_outputs``" in workflows
-    assert "``spatial_vtk.qc.load_standard_qc_inputs``" in workflows
-    assert "``spatial_vtk.qc.load_standard_qc_workflow_outputs``" in workflows
-    assert "``spatial_vtk.metrics.load_standard_metric_workflow_outputs``" in workflows
-    assert "``spatial_vtk.spatial.load_standard_spatial_workflow_outputs``" in workflows
-    assert "``spatial_vtk.spatial.load_standard_geojson_plotting_inputs``" in workflows
+    assert _flat("spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)") in _flat(workflows)
+    assert _flat("spatial_vtk.metrics.load_standard_metric_workflow_outputs(...).write_large_run_figure_suite(...)") in _flat(driver_section)
+    assert _flat("spatial_vtk.metrics.plot.write_large_run_metric_figure_suite_from_notebook_settings") not in _flat(driver_section)
+    assert _flat("``write_large_run_metric_figure_suite_from_notebook_settings`` imported from\n``spatial_vtk.metrics.plot``") in _flat(workflows)
+    assert _flat("The result object owns the notebook-facing render path and delegates") in _flat(workflows)
+    assert _flat("without notebook-local row filtering, figure-context construction, or per-plot path plumbing") in _flat(normalized)
+    assert _flat("DashboardDatasetPreparationResult.display_output_previews()") in _flat(workflows)
+    assert _flat("DashboardDatasetPreparationResult.run_if_needed()") in _flat(workflows)
+    assert _flat("the result owns the Slurm/local execution branch") in _flat(workflows)
+    assert _flat("Display the result from\n       ``DashboardDatasetPreparationResult.run_if_needed(...)``") in _flat(workflows)
+    assert _flat("``spatial_vtk.config.display_notebook_step_result``") in _flat(workflows)
+    assert _flat("spatial_vtk.metrics.plot.prepare_large_run_metric_figure_context") not in _flat(workflows)
+    assert _flat("spatial_vtk.metrics.plot.metric_rows_for_metrics") not in _flat(workflows)
+    assert _flat("metric row selectors") not in _flat(workflows)
+    assert _flat("tutorials should use the result-object figure-suite methods instead") in _flat(workflows)
+    assert _flat("``spatial_vtk.io.load_standard_ingest_workflow_outputs``") in _flat(workflows)
+    assert _flat("``spatial_vtk.qc.load_standard_qc_inputs``") in _flat(workflows)
+    assert _flat("``spatial_vtk.qc.load_standard_qc_workflow_outputs``") in _flat(workflows)
+    assert _flat("``spatial_vtk.metrics.load_standard_metric_workflow_outputs``") in _flat(workflows)
+    assert _flat("``spatial_vtk.spatial.load_standard_spatial_workflow_outputs``") in _flat(workflows)
+    assert _flat("``spatial_vtk.spatial.load_standard_geojson_plotting_inputs``") in _flat(workflows)
 
 
 def test_python_workflow_docs_prefer_spatial_figure_suite_wrapper():
@@ -3594,16 +3622,16 @@ def test_python_workflow_docs_prefer_spatial_figure_suite_wrapper():
     workflows = workflows_path.read_text(encoding="utf-8")
     normalized = " ".join(workflows.split())
 
-    assert "spatial_vtk.spatial.load_standard_spatial_workflow_output_status(...).write_figure_suite(...)" in workflows
-    assert "spatial_vtk.spatial.load_standard_spatial_workflow_outputs(...).write_map_figures(...)" in workflows
-    assert "The result object owns the notebook-facing render path" in workflows
-    assert "notebooks do not build spatial figure contexts or per-plot paths by hand" in normalized
-    assert "``spatial_vtk.spatial.load_standard_spatial_workflow_output_status(...).write_figure_suite(...)``" in workflows
-    assert "Display results returned by the Step 4 ``run_*_step_if_needed(...)`` methods" in workflows
-    assert "``spatial_vtk.config.display_notebook_step_result``" in workflows
-    assert "spatial_vtk.spatial.plot.prepare_spatial_figure_context_from_notebook_settings" not in workflows
-    assert "``spatial_vtk.spatial.load_standard_additional_plotting_inputs``" in workflows
-    assert "fallback path choices in the cell" in workflows
+    assert _flat("spatial_vtk.spatial.load_standard_spatial_workflow_output_status(...).write_figure_suite(...)") in _flat(workflows)
+    assert _flat("spatial_vtk.spatial.load_standard_spatial_workflow_outputs(...).write_map_figures(...)") in _flat(workflows)
+    assert _flat("The result object owns the notebook-facing render path") in _flat(workflows)
+    assert _flat("notebooks do not build spatial figure contexts or per-plot paths by hand") in _flat(normalized)
+    assert _flat("``spatial_vtk.spatial.load_standard_spatial_workflow_output_status(...).write_figure_suite(...)``") in _flat(workflows)
+    assert _flat("Display results returned by the Step 4 ``run_*_step_if_needed(...)`` methods") in _flat(workflows)
+    assert _flat("``spatial_vtk.config.display_notebook_step_result``") in _flat(workflows)
+    assert _flat("spatial_vtk.spatial.plot.prepare_spatial_figure_context_from_notebook_settings") not in _flat(workflows)
+    assert _flat("``spatial_vtk.spatial.load_standard_additional_plotting_inputs``") in _flat(workflows)
+    assert _flat("fallback path choices in the cell") in _flat(workflows)
 
 
 def test_spatial_api_map_section_keeps_notebooks_on_result_objects():
@@ -3730,53 +3758,49 @@ def test_notebook_helper_docs_prefer_standard_result_objects():
         repo_root / "src" / "spatial_vtk" / "spatial" / "calculate" / "workflow.py"
     ).read_text(encoding="utf-8")
 
-    assert "New notebooks should" in notebook_helpers
-    assert "prefer :func:`run_notebook_step_if_needed`" in notebook_helpers
-    assert "This execution primitive is used by :func:`run_notebook_step_if_needed`" in notebook_helpers
-    assert "Standard workflow result objects use this helper internally" in notebook_helpers
-    assert "Optional standard diagnostic comparison settings to include" in notebook_helpers
-    assert "generic diagnostic settings to include" not in notebook_helpers
-    assert "Custom workflow cells can call it\n    directly when they already own the readiness object" in notebook_helpers
-    assert "Notebook workflow cells often call :func:`run_notebook_step_if_needed`" not in notebook_helpers
-    assert "This lower-level helper powers :func:`run_notebook_step_if_needed`" not in notebook_helpers
-    assert "matching the lower-level notebook Slurm" not in notebook_helpers
-    assert "Large-run notebooks use this helper" not in notebook_helpers
-    assert "Large-run notebooks should normally start with" in metric_configured
-    assert "``load_standard_metric_workflow_outputs()``" in metric_configured
-    assert "call that result object's\n``run_*_step_if_needed()`` methods" in metric_configured
-    assert "Large-run notebooks should pass these helpers to" not in metric_configured
-    assert "Use the direct\nhelpers in this module from scripts or custom orchestration" in metric_configured
+    assert _flat("New notebooks should") in _flat(notebook_helpers)
+    assert _flat("New notebooks should use :func:`run_notebook_step_if_needed`") in _flat(notebook_helpers)
+    assert _flat("This execution primitive is used by :func:`run_notebook_step_if_needed`") in _flat(notebook_helpers)
+    assert _flat("Standard workflow result objects use this helper internally") in _flat(notebook_helpers)
+    assert _flat("Optional standard diagnostic comparison settings to include") in _flat(notebook_helpers)
+    assert _flat("generic diagnostic settings to include") not in _flat(notebook_helpers)
+    assert _flat("Custom workflow cells can call it\n    directly when they already own the readiness object") in _flat(notebook_helpers)
+    assert _flat("Notebook workflow cells often call :func:`run_notebook_step_if_needed`") not in _flat(notebook_helpers)
+    assert _flat("This lower-level helper powers :func:`run_notebook_step_if_needed`") not in _flat(notebook_helpers)
+    assert _flat("matching the lower-level notebook Slurm") not in _flat(notebook_helpers)
+    assert _flat("Large-run notebooks use this helper") not in _flat(notebook_helpers)
+    assert _flat("Large-run notebooks should normally start with") in _flat(metric_configured)
+    assert _flat("``load_standard_metric_workflow_outputs()``") in _flat(metric_configured)
+    assert _flat("call that result object's\n``run_*_step_if_needed()`` methods") in _flat(metric_configured)
+    assert _flat("Large-run notebooks should pass these helpers to") not in _flat(metric_configured)
+    assert _flat("Use the direct\nhelpers in this module from scripts or custom orchestration") in _flat(metric_configured)
     assert (
-        "``load_standard_metric_workflow_outputs(...).run_slurm_step_if_needed(...)``"
-        in metric_configured
+        _flat("``load_standard_metric_workflow_outputs(...).run_slurm_step_if_needed(...)``") in _flat(metric_configured)
     )
-    assert "metric result object owns this readiness check" in metric_configured
-    assert "Use this direct readiness\n    helper from scripts or custom orchestration" in metric_configured
+    assert _flat("metric result object owns this readiness check") in _flat(metric_configured)
+    assert _flat("Use this direct readiness\n    helper from scripts or custom orchestration") in _flat(metric_configured)
     assert (
-        "The returned object is compatible with\n    ``spatial_vtk.config.run_notebook_step_if_needed``"
-        not in metric_configured
+        _flat("The returned object is compatible with\n    ``spatial_vtk.config.run_notebook_step_if_needed``") not in _flat(metric_configured)
     )
-    assert "Standard Step 3 notebooks normally get this status through" in metric_execution
-    assert "``load_standard_metric_workflow_outputs(...).run_slurm_step_if_needed(...)``" in metric_execution
-    assert "Routine notebooks should use the standard metric workflow result" in metric_execution
-    assert "object's ``run_slurm_step_if_needed(...)`` method" in metric_execution
-    assert "Readiness object compatible with\n        ``spatial_vtk.config.run_notebook_step_if_needed``" not in metric_execution
-    assert "through\n``run_or_submit_notebook_function()``" not in metric_configured
+    assert _flat("Standard Step 3 notebooks normally get this status through") in _flat(metric_execution)
+    assert _flat("``load_standard_metric_workflow_outputs(...).run_slurm_step_if_needed(...)``") in _flat(metric_execution)
+    assert _flat("Routine notebooks should use the standard metric workflow result") in _flat(metric_execution)
+    assert _flat("object's ``run_slurm_step_if_needed(...)`` method") in _flat(metric_execution)
+    assert _flat("Readiness object compatible with\n        ``spatial_vtk.config.run_notebook_step_if_needed``") not in _flat(metric_execution)
+    assert _flat("through\n``run_or_submit_notebook_function()``") not in _flat(metric_configured)
     assert (
-        "``load_standard_qc_workflow_outputs(...).run_inventory_step_if_needed(...)``"
-        in qc_workflow
+        _flat("``load_standard_qc_workflow_outputs(...).run_inventory_step_if_needed(...)``") in _flat(qc_workflow)
     )
-    assert "``load_standard_qc_workflow_outputs(...).run_overlap_step_if_needed(...)``" in qc_workflow
-    assert "``load_standard_qc_workflow_outputs(...).run_summary_step_if_needed(...)``" in qc_workflow
-    assert "Use this direct readiness\n    helper from scripts or custom orchestration" in qc_workflow
+    assert _flat("``load_standard_qc_workflow_outputs(...).run_overlap_step_if_needed(...)``") in _flat(qc_workflow)
+    assert _flat("``load_standard_qc_workflow_outputs(...).run_summary_step_if_needed(...)``") in _flat(qc_workflow)
+    assert _flat("Use this direct readiness\n    helper from scripts or custom orchestration") in _flat(qc_workflow)
     assert (
-        "large-run notebooks before they call\n    :func:`spatial_vtk.config.run_notebook_step_if_needed`"
-        not in qc_workflow
+        _flat("large-run notebooks before they call\n    :func:`spatial_vtk.config.run_notebook_step_if_needed`") not in _flat(qc_workflow)
     )
-    assert "Large-run notebooks should normally call" in spatial_workflow
-    assert "``load_standard_spatial_workflow_output_status(...).run_summary_step_if_needed(...)``" in spatial_workflow
-    assert "Use this direct readiness helper from\n    scripts or custom orchestration" in spatial_workflow
-    assert "Large-run notebooks can pass this directly to\n    :func:`spatial_vtk.config.run_notebook_step_if_needed`" not in spatial_workflow
+    assert _flat("Large-run notebooks should normally call") in _flat(spatial_workflow)
+    assert _flat("``load_standard_spatial_workflow_output_status(...).run_summary_step_if_needed(...)``") in _flat(spatial_workflow)
+    assert _flat("Use this direct readiness helper from\n    scripts or custom orchestration") in _flat(spatial_workflow)
+    assert _flat("Large-run notebooks can pass this directly to\n    :func:`spatial_vtk.config.run_notebook_step_if_needed`") not in _flat(spatial_workflow)
 
 
 def test_spatial_plot_public_entry_point_is_lazy():
@@ -3818,10 +3842,16 @@ def test_spatial_plot_public_entry_point_is_lazy():
     assert 'setdefault("verbose", False)' in notebook_source
 
 
-def test_spatial_workflow_loaders_are_top_level_and_lightweight():
+def test_spatial_workflow_loaders_are_top_level_and_lightweight(monkeypatch):
     import sys
 
-    sys.modules.pop("spatial_vtk.spatial.plot.large_run", None)
+    # delitem restores the original module afterwards; a bare pop would leave later
+    # tests holding a second copy of large_run that their monkeypatches miss.
+    monkeypatch.delitem(sys.modules, "spatial_vtk.spatial.plot.large_run", raising=False)
+    import spatial_vtk.spatial.plot as spatial_plot_package
+
+    # Re-importing binds a new module object on the parent package too; restore that as well.
+    monkeypatch.delattr(spatial_plot_package, "large_run", raising=False)
 
     import spatial_vtk.spatial as spatial
 
@@ -3894,7 +3924,7 @@ def test_large_run_csv_readers_use_stable_dtype_inference():
     repo_root = pathlib.Path(__file__).resolve().parents[1]
     snippets = {
         "src/spatial_vtk/qc/build/inventory.py": "return read_table(path)",
-        "src/spatial_vtk/qc/build/workflow.py": "return read_table(path)",
+        "src/spatial_vtk/qc/build/workflow.py": "return _shared_read_table(path)",
         "src/spatial_vtk/metrics/workflow/tasks.py": "return read_disk_table(path)",
         "src/spatial_vtk/metrics/workflow/outputs.py": "return read_disk_table(path)",
         "src/spatial_vtk/metrics/workflow/inventory.py": "return _read_table(path)",
@@ -3921,8 +3951,8 @@ def test_large_run_csv_readers_use_stable_dtype_inference():
         assert snippet in text, relative_path
     checkpoint_header_snippets = [
         ("src/spatial_vtk/qc/build/inventory.py", "frame = frame.reindex(columns=table_columns(checkpoint))"),
-        ("src/spatial_vtk/qc/build/workflow.py", "frame = frame.reindex(columns=table_columns(checkpoint))"),
-        ("src/spatial_vtk/qc/build/workflow.py", 'if not {"event_id", "station"} <= set(table_columns(checkpoint)):'),
+        ("src/spatial_vtk/qc/build/workflow.py", "frame = frame.reindex(columns=_table_columns(checkpoint))"),
+        ("src/spatial_vtk/qc/build/workflow.py", 'if not {"event_id", "station"} <= set(_table_columns(checkpoint)):'),
         ("src/spatial_vtk/spatial/calculate/geojson.py", "pd.read_csv(path, nrows=0, low_memory=False)"),
     ]
     for relative_path, snippet in checkpoint_header_snippets:

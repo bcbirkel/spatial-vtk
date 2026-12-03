@@ -5,6 +5,10 @@ GeoJSON summaries, corridors, geometry, PCA, clustering, path summaries,
 pattern-comparison helpers, and standard Step 5/6 workflow input/status
 loaders. Public names are resolved lazily so importing the package does not
 load every spatial calculation or plotting backend.
+
+Matplotlib-backed figure helpers live in ``spatial_vtk.spatial.plot`` and
+geographic map helpers live in ``spatial_vtk.spatial.map``; import those
+subpackages directly when a script needs plotting.
 """
 
 from __future__ import annotations

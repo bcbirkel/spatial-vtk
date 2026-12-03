@@ -133,7 +133,8 @@ Map block-holdout prediction errors.
                                             [--title TITLE] [--write-sidecar]
                                             [--sidecar-rows SIDECAR_ROWS]
                                             [--sidecar-dir DIR]
-                                            [--bounds BOUNDS] [--no-basemap]
+                                            [--bounds BOUNDS]
+                                            [--basemap BASEMAP] [--no-basemap]
                                             [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -318,6 +319,10 @@ Map block-holdout prediction errors.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -362,7 +367,7 @@ Map cluster assignments.
                                 [--write-sidecar]
                                 [--sidecar-rows SIDECAR_ROWS]
                                 [--sidecar-dir DIR] [--bounds BOUNDS]
-                                [--no-basemap]
+                                [--basemap BASEMAP] [--no-basemap]
                                 [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -547,6 +552,10 @@ Map cluster assignments.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -592,7 +601,8 @@ Map corridor selections.
                                  [--sidecar-rows SIDECAR_ROWS]
                                  [--sidecar-dir DIR] [--events PATH]
                                  [--records PATH] [--stations PATH]
-                                 [--bounds BOUNDS] [--no-basemap]
+                                 [--bounds BOUNDS] [--basemap BASEMAP]
+                                 [--no-basemap]
                                  [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -792,6 +802,10 @@ Map corridor selections.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -839,7 +853,7 @@ Map event residual paths.
                                        [--title TITLE] [--write-sidecar]
                                        [--sidecar-rows SIDECAR_ROWS]
                                        [--sidecar-dir DIR] [--bounds BOUNDS]
-                                       [--no-basemap]
+                                       [--basemap BASEMAP] [--no-basemap]
                                        [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -1024,6 +1038,10 @@ Map event residual paths.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -1113,7 +1131,7 @@ Map metric values by model.
                                         [--title TITLE] [--write-sidecar]
                                         [--sidecar-rows SIDECAR_ROWS]
                                         [--sidecar-dir DIR] [--bounds BOUNDS]
-                                        [--no-basemap]
+                                        [--basemap BASEMAP] [--no-basemap]
                                         [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -1298,6 +1316,10 @@ Map metric values by model.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -1349,7 +1371,8 @@ Map model improvement values.
                                           [--title TITLE] [--write-sidecar]
                                           [--sidecar-rows SIDECAR_ROWS]
                                           [--sidecar-dir DIR]
-                                          [--bounds BOUNDS] [--no-basemap]
+                                          [--bounds BOUNDS]
+                                          [--basemap BASEMAP] [--no-basemap]
                                           [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -1534,6 +1557,10 @@ Map model improvement values.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -1578,7 +1605,7 @@ Map one PCA spatial mode.
                                  [--write-sidecar]
                                  [--sidecar-rows SIDECAR_ROWS]
                                  [--sidecar-dir DIR] [--bounds BOUNDS]
-                                 [--no-basemap]
+                                 [--basemap BASEMAP] [--no-basemap]
                                  [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -1763,6 +1790,10 @@ Map one PCA spatial mode.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -1810,7 +1841,7 @@ Map REDCAP cluster values.
                                        [--title TITLE] [--write-sidecar]
                                        [--sidecar-rows SIDECAR_ROWS]
                                        [--sidecar-dir DIR] [--bounds BOUNDS]
-                                       [--no-basemap]
+                                       [--basemap BASEMAP] [--no-basemap]
                                        [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -1995,6 +2026,10 @@ Map REDCAP cluster values.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -2042,7 +2077,7 @@ Map residual grid values.
                                       [--title TITLE] [--write-sidecar]
                                       [--sidecar-rows SIDECAR_ROWS]
                                       [--sidecar-dir DIR] [--bounds BOUNDS]
-                                      [--no-basemap]
+                                      [--basemap BASEMAP] [--no-basemap]
                                       [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -2227,6 +2262,10 @@ Map residual grid values.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -2269,7 +2308,8 @@ Map score values.
                               [--max-traces MAX_TRACES] [--title TITLE]
                               [--write-sidecar] [--sidecar-rows SIDECAR_ROWS]
                               [--sidecar-dir DIR] [--bounds BOUNDS]
-                              [--no-basemap] [--basemap-source BASEMAP_SOURCE]
+                              [--basemap BASEMAP] [--no-basemap]
+                              [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
 
@@ -2453,6 +2493,10 @@ Map score values.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -2500,7 +2544,7 @@ Map station bias values.
                                      [--write-sidecar]
                                      [--sidecar-rows SIDECAR_ROWS]
                                      [--sidecar-dir DIR] [--bounds BOUNDS]
-                                     [--no-basemap]
+                                     [--basemap BASEMAP] [--no-basemap]
                                      [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -2685,6 +2729,10 @@ Map station bias values.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -2732,7 +2780,7 @@ Map station metric values.
                                        [--title TITLE] [--write-sidecar]
                                        [--sidecar-rows SIDECAR_ROWS]
                                        [--sidecar-dir DIR] [--bounds BOUNDS]
-                                       [--no-basemap]
+                                       [--basemap BASEMAP] [--no-basemap]
                                        [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -2917,6 +2965,10 @@ Map station metric values.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag

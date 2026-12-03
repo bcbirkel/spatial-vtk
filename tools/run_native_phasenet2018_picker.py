@@ -19,6 +19,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import site_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import site_path
+
 
 COMPONENTS = ("R", "T", "Z")
 
@@ -34,7 +39,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--waveform-export-python",
         type=Path,
-        default=Path("/project2/jvidale_1700/miniforge3/envs/gmprocess/bin/python"),
+        default=site_path("miniforge3/envs/gmprocess/bin/python"),
         help="gmprocess runtime used to export picklable waveform groups to NPZ.",
     )
     parser.add_argument(

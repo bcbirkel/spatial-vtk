@@ -41,6 +41,8 @@ workflow orchestration.
        metadata_tables_readiness_from_config,
        output_group,
        output_readiness,
+       prepare_event_station_table,
+       preprocess_waveform_files,
        preprocessed_waveform_output_group,
        preprocessing_readiness_from_config,
        preview_output_table,

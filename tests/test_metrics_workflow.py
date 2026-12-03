@@ -321,7 +321,7 @@ def test_write_standard_metric_diagnostic_figures_owns_step03_plot_calls(tmp_pat
     assert status["figure_exists"].tolist() == [True, True, True]
     preview = result.preview_frame().set_index("Input")
     assert preview.loc["Metric rows", "Value"] == 3
-    assert preview.loc["Metrics", "Value"] == "PGA, PGV, PGD"
+    assert preview.loc["Metrics", "Value"] == "PGA, PGD, PGV"  # summary previews list metrics sorted
 
 
 def test_standard_metric_workflow_output_result_writes_diagnostic_figures(tmp_path) -> None:
@@ -1307,8 +1307,9 @@ def test_station_metric_map_notebook_helper_writes_preview_and_sidecar(tmp_path,
     }
     assert status.loc["aggregation_input_row_count", "value"] == 3
     assert status.loc["aggregation_finite_row_count", "value"] == 3
-    assert status.loc["aggregation_input_station_count", "value"] == 1
-    assert status.loc["aggregation_finite_station_count", "value"] == 1
+    # Source rows cover two stations (STA twice, STB once).
+    assert status.loc["aggregation_input_station_count", "value"] == 2
+    assert status.loc["aggregation_finite_station_count", "value"] == 2
     assert status.loc["aggregation_input_event_count", "value"] == 3
     assert status.loc["aggregation_finite_event_count", "value"] == 3
     assert status.loc["source_row_count", "value"] == 3
@@ -2260,7 +2261,9 @@ def test_standard_metric_diagnostics_split_residuals_by_model(tmp_path) -> None:
     assert any(stem.startswith("scatterplot__pga") and "__m2__" in stem for stem in stems)
     assert any(stem.startswith("boxplot__pga") and "__m1__" in stem for stem in stems)
     assert any(stem.startswith("boxplot__psa") and "__m2__" in stem for stem in stems)
-    assert all("__all-models__" not in stem for stem in stems)
+    # Residual families split by model; the combined all-metrics heatmap compares models by design.
+    residual_stems = {stem for stem in stems if stem.startswith(("scatterplot__", "boxplot__"))}
+    assert all("__all-models__" not in stem for stem in residual_stems)
     assert all(path.exists() for path in outputs)
 
 

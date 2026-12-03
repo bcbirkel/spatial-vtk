@@ -360,7 +360,7 @@ Public plotting helpers and notebook workflow loaders:
        the configured outputs and plotting keyword arguments.
    * - ``write_standard_spatial_map_figures``
      - Script-facing writer for the standard Step 4 station-bias and
-       residual-grid maps when a prepared ``SpatialFigureContext`` and
+       residual-grid maps when a prepared spatial figure context and
        settings object are already available.
    * - ``write_standard_spatial_diagnostic_figures``
      - Script-facing writer for the standard Step 4 spatial-correlation,
@@ -478,8 +478,7 @@ schemas.
    ``not_configured``. It uses ``resolved_path`` as the clear path column
    while preserving ``path`` for compatibility.
 
-``SpatialFigureSuiteResult.context_status_frames`` and
-``SpatialFigureSuiteResult.display_context_status(...)``
+``SpatialFigureSuiteResult.context_status_frames`` and ``SpatialFigureSuiteResult.display_context_status(...)``
    Return or display the context status, dimension summary, and PSA/FAS
    spectral-contract audit tables used by large-run Step 4 notebooks. Use
    these result-owned methods instead of branching in notebook cells to decide

@@ -49,10 +49,9 @@ Build standard QC trace, inventory, and overlap tables from the active config.
 
    svtk qc build [-h] [--event-stations PATH] [--config PATH]
                      [--run-scenario RUN_SCENARIO]
-                     [--qc-trace-summary-output TRACE_OUTPUT]
-                     [--qc-inventory-output INVENTORY_OUTPUT]
-                     [--qc-overlap-inventory-output OVERLAP_INVENTORY_OUTPUT]
-                     [--verbose]
+                     [--qc-trace-summary-output PATH]
+                     [--qc-inventory-output PATH]
+                     [--qc-overlap-inventory-output PATH] [--verbose]
 
 .. rubric:: Parameters
 
@@ -87,11 +86,11 @@ Build standard QC trace, inventory, and overlap tables from the active config.
    * - ``--qc-inventory-output``, ``--inventory-output``
      - No
      -
-     - Output metric QC inventory path. Defaults to configured output table 'qc_inventory'. Prefer --qc-inventory-output; --inventory-output is a legacy alias.
+     - Filesystem path. Output metric QC inventory path. Defaults to configured output table 'qc_inventory'. Prefer --qc-inventory-output; --inventory-output is a legacy alias.
    * - ``--qc-overlap-inventory-output``, ``--overlap-inventory-output``
      - No
      -
-     - Output observed/synthetic-overlap metric QC inventory path. Defaults to configured output table 'qc_inventory_overlap'. Prefer --qc-overlap-inventory-output; --overlap-inventory-output is a legacy alias.
+     - Filesystem path. Output observed/synthetic-overlap metric QC inventory path. Defaults to configured output table 'qc_inventory_overlap'. Prefer --qc-overlap-inventory-output; --overlap-inventory-output is a legacy alias.
    * - ``--verbose``
      - No
      - Flag

@@ -193,7 +193,8 @@ def test_psa_period_and_model_maps_reserve_colorbar_column(tmp_path: Path) -> No
         savefig=True,
     )
     assert period_output.exists()
-    period_axes = [ax for ax in period_fig.axes if ax.get_visible() and ax.has_data()]
+    # The last axes is the colorbar, which also reports has_data() in newer Matplotlib.
+    period_axes = [ax for ax in period_fig.axes[:-1] if ax.get_visible() and ax.has_data()]
     period_colorbar = period_fig.axes[-1].get_position()
     assert len(period_axes) == len(periods)
     assert all(period_colorbar.x0 > ax.get_position().x1 for ax in period_axes[:3])
@@ -210,7 +211,7 @@ def test_psa_period_and_model_maps_reserve_colorbar_column(tmp_path: Path) -> No
         savefig=True,
     )
     assert model_output.exists()
-    model_axes = [ax for ax in model_fig.axes if ax.get_visible() and ax.has_data()]
+    model_axes = [ax for ax in model_fig.axes[:-1] if ax.get_visible() and ax.has_data()]
     model_colorbar = model_fig.axes[-1].get_position()
     assert len(model_axes) == 2
     assert all(model_colorbar.x0 > ax.get_position().x1 for ax in model_axes)
@@ -2087,10 +2088,10 @@ def test_spatial_statistics_auto_classifies_station_geology_from_config_geojson(
     metrics_path = tmp_path / "outputs" / "tables" / "metrics_long.parquet"
     write_table(metrics, metrics_path)
 
+    # normalize_metrics_table exposes station coordinates as lat/lon.
     stations = (
-        metrics[["station", "sta_lat", "sta_lon"]]
+        metrics[["station", "lat", "lon"]]
         .drop_duplicates(subset=["station"])
-        .rename(columns={"sta_lat": "lat", "sta_lon": "lon"})
         .reset_index(drop=True)
     )
     station_path = tmp_path / "outputs" / "tables" / "prepared_stations.csv"
@@ -3374,7 +3375,8 @@ def test_write_large_run_geojson_region_figures_from_notebook_settings_disabled(
     assert result.boxplot_result.status == "disabled"
     status = result.status_frame()
     assert status["status"].tolist() == ["disabled", "disabled", "disabled"]
-    assert status["resolved_path"].isna().all()
+    # Normalized figure status frames report missing paths as empty strings.
+    assert status["resolved_path"].eq("").all()
     assert status["exists"].tolist() == [False, False, False]
 
 
@@ -4530,7 +4532,8 @@ def test_spatial_figure_context_orchestrates_large_run_plot_families(tmp_path: P
             "event_id": ["e1", "e1"],
             "station": ["STA", "STA"],
             "metric": ["PGA", "PSA"],
-            "band": ["1-2 sec", "1-2 sec"],
+            # PSA rows are broadband (blank passband) with the oscillator period in period_s.
+            "band": ["1-2 sec", ""],
             "component": ["R", "R"],
             "model": ["m1", "m1"],
             "period_s": [np.nan, 1.0],
@@ -4920,14 +4923,17 @@ def test_metric_figure_context_reads_plot_columns_and_filters_defaults(tmp_path:
         "period_s",
         "log2_residual",
     ]
+    # Default loads apply component/model filters only; metric selection happens per
+    # figure family, so non-target metrics (for example pair metrics) stay loaded.
     assert context.metrics_for_figures[["event_id", "metric", "component", "model"]].to_dict("records") == [
-        {"event_id": "e1", "metric": "PGA", "component": "R", "model": "m1"}
+        {"event_id": "e1", "metric": "PGA", "component": "R", "model": "m1"},
+        {"event_id": "e3", "metric": "not_a_target_metric", "component": "R", "model": "m1"},
     ]
     status = context.status_frame().set_index("name")["value"]
     assert bool(status["ready"]) is True
-    assert status["selected_metric_rows"] == 1
+    assert status["selected_metric_rows"] == 2
     assert bool(status["value_col_present"]) is True
-    assert status["finite_value_rows"] == 1
+    assert status["finite_value_rows"] == 2
     assert status["nonfinite_value_rows"] == 0
     assert status["loaded_column_count"] == len(context.loaded_columns)
     assert status["default_components"] == "R"
@@ -4935,11 +4941,11 @@ def test_metric_figure_context_reads_plot_columns_and_filters_defaults(tmp_path:
     assert pd.isna(status["sample_rows_per_figure"])
 
     dimensions = context.dimension_summary_frame().set_index("dimension")
-    assert dimensions.loc["metric", "unique_count"] == 1
-    assert dimensions.loc["metric", "values_preview"] == "PGA"
+    assert dimensions.loc["metric", "unique_count"] == 2
+    assert "PGA" in dimensions.loc["metric", "values_preview"]
     assert dimensions.loc["component", "values_preview"] == "R"
-    assert dimensions.loc["station", "unique_count"] == 1
-    assert dimensions.loc["event", "finite_value_rows"] == 1
+    assert dimensions.loc["station", "unique_count"] == 2
+    assert dimensions.loc["event", "finite_value_rows"] == 2
 
 
 def test_redcap_clusters_use_spatial_constraints_and_scores() -> None:

@@ -14,10 +14,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import REPO_ROOT, repo_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import REPO_ROOT, repo_path
 
-DEFAULT_METRICS_LONG = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/tables/metrics_long.parquet")
-DEFAULT_OUTPUT_DIR = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/figures/user_requested_metric_group_diagnostics")
-DEFAULT_PROJECT_ROOT = Path("/project2/jvidale_1700/spatial-vtk")
+
+DEFAULT_METRICS_LONG = repo_path("runs/outputs/tables/metrics_long.parquet")
+DEFAULT_OUTPUT_DIR = repo_path("runs/outputs/figures/user_requested_metric_group_diagnostics")
+DEFAULT_PROJECT_ROOT = REPO_ROOT
 DEFAULT_MODEL = "cvmsi_20260506_material_0p6x1p2_asdf"
 PAIR_VALUE_METRICS = {"original_cc", "delay_corrected_cc"}
 DELAY_FRACTION_COL = "delay_fraction_dominant_period"

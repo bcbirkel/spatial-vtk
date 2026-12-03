@@ -15,6 +15,11 @@ from shapely.geometry import Point, shape
 
 import matplotlib
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import REPO_ROOT, repo_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import REPO_ROOT, repo_path
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
@@ -22,10 +27,10 @@ from matplotlib.patches import Patch
 from spatial_vtk.metrics.calculate.waveforms import bandpass_with_metadata
 
 
-DEFAULT_METRICS = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/tables/metrics_long.parquet")
-DEFAULT_GEOJSON = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/geospatial/regions_updated.geojson")
-DEFAULT_PROJECT_ROOT = Path("/project2/jvidale_1700/spatial-vtk")
-DEFAULT_OUTPUT_DIR = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/figures/user_requested_glendale_pga_outliers")
+DEFAULT_METRICS = repo_path("runs/outputs/tables/metrics_long.parquet")
+DEFAULT_GEOJSON = repo_path("runs/inputs/geospatial/regions_updated.geojson")
+DEFAULT_PROJECT_ROOT = REPO_ROOT
+DEFAULT_OUTPUT_DIR = repo_path("runs/outputs/figures/user_requested_glendale_pga_outliers")
 DEFAULT_MODEL = "cvmsi_20260506_material_0p6x1p2_asdf"
 BASELINE_REGION = "Los Angeles Basin"
 TARGET_REGION = "Glendale"

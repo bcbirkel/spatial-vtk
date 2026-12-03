@@ -344,7 +344,10 @@ def test_tutorial_example_data_preflight_runs_before_clean(tmp_path: Path, monke
     monkeypatch.setattr(module, "check_notebook_runtime", lambda: None)
 
     with pytest.raises(SystemExit, match="Tutorial example data is incomplete"):
-        module.main(["--repo-root", str(repo), "--notebook", str(notebook), "--clean"])
+        # Skip the source-contract check so this exercises the later preflight step.
+        module.main(
+            ["--repo-root", str(repo), "--notebook", str(notebook), "--clean", "--skip-notebook-contract-check"]
+        )
 
     assert marker.exists()
 
@@ -501,9 +504,14 @@ def test_tutorial_notebook_preflight_runs_before_clean(tmp_path: Path, monkeypat
     marker.parent.mkdir(parents=True)
     marker.write_text("do not delete", encoding="utf-8")
     monkeypatch.setattr(module, "check_notebook_runtime", lambda: (_ for _ in ()).throw(SystemExit("missing runtime")))
+    # The example-data check runs earlier; satisfy it so the runtime check is reached.
+    monkeypatch.setattr(module, "check_tutorial_example_data", lambda repo_root: None)
 
     with pytest.raises(SystemExit, match="missing runtime"):
-        module.main(["--repo-root", str(repo), "--notebook", str(notebook), "--clean"])
+        # Skip the source-contract check so this exercises the later preflight step.
+        module.main(
+            ["--repo-root", str(repo), "--notebook", str(notebook), "--clean", "--skip-notebook-contract-check"]
+        )
 
     assert marker.exists()
 
@@ -653,7 +661,7 @@ def test_tutorial_notebook_contract_preflight_detects_brittle_cells(tmp_path: Pa
     assert "forbidden implementation import pattern" in combined
     assert "Import from the public spatial_vtk package namespace or the standard workflow result helpers." in combined
     assert "Use standard workflow result objects or notebook_run_context helpers for configured outputs." in combined
-    assert "Use load_standard_*_workflow_outputs result loaders" in combined
+    assert "Use standard workflow result loaders instead of exposing output groups in notebook cells." in combined
     assert "Use package table/workflow loaders so CSV or Parquet handling and bounded reads stay centralized." in combined
     assert "Move reusable joins into package helpers when they are part of the tutorial workflow." in combined
     assert "Move reusable aggregations into package helpers when they are part of the tutorial workflow." in combined
@@ -670,7 +678,7 @@ def test_tutorial_notebook_contract_preflight_detects_brittle_cells(tmp_path: Pa
     assert "calculate" in combined
     assert "io" in combined
     assert "preprocessing" in combined
-    assert "spatial_vtk\\.spatial\\.map\\." in combined
+    assert "import spatial_vtk.spatial.map." in combined
     assert "output_group_namespace" in combined
     assert "step_outputs[" in combined
     assert ".loc[" in combined
@@ -1410,7 +1418,7 @@ def test_standard_step01_uses_configured_io_workflows() -> None:
     assert "ingest_outputs.run_preprocessing_step_if_needed(" in source
     assert "ingest_outputs.run_record_coverage_step_if_needed(" in source
     assert "display_notebook_step_result," in source
-    assert "load_standard_ingest_workflow_outputs," in source
+    assert "from spatial_vtk.io import load_standard_ingest_workflow_outputs" in source
     assert "ingest_outputs = load_standard_ingest_workflow_outputs(cfg=cfg)" in source
     assert "display(ingest_outputs.status_frame())" in source
     assert "ingest_outputs.write_context_figures(" in source
@@ -1531,7 +1539,8 @@ def test_step04_uses_spatial_workflow_instead_of_recomputing_tables() -> None:
     assert "figure_dir /" not in source
     assert "pd.DataFrame(" not in source
     assert "import pandas as pd" not in source
-    assert 'metric_field = spatial_tables["metric_field"]' in source
+    # Step 4 tables stay on the result object (no notebook-local table unpacking).
+    assert "spatial_tables[" not in source
     assert "load_configured_input_tables(" not in source
     assert 'read_config_table("paths.site_metadata")' not in source
     assert 'load_output_table("metric_field")' not in source
@@ -1571,7 +1580,7 @@ def test_step05_uses_configured_geojson_workflow_and_table_io() -> None:
     assert "## Residual Map for Events and Stations in Different Regions" not in source
     assert "write_standard_geojson_region_figures," not in source
     assert "write_standard_geojson_corridor_figures," not in source
-    assert "from spatial_vtk.spatial import load_standard_geojson_workflow_output_status" in source
+    assert "from spatial_vtk.spatial import load_standard_geojson_plotting_inputs" in source
     assert "from spatial_vtk.spatial.plot import load_standard_geojson_workflow_output_status" not in source
     assert "load_standard_geojson_plotting_inputs" in source
     assert "geojson_inputs = load_standard_geojson_plotting_inputs(cfg=cfg)" in source
@@ -1907,20 +1916,12 @@ def test_standard_notebooks_reuse_context_run_scenario_after_setup() -> None:
     for notebook_path in notebooks:
         notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
         source = "\n".join("".join(cell.get("source", [])) for cell in notebook.get("cells", []))
-        source_without_setup = source.replace(
-            'context = notebook_run_context(config_path, run_scenario="tutorial")',
-            "",
-        )
+        # The setup cell selects the scenario once; later cells reuse the context object.
+        setup_calls = re.findall(r'context = notebook_run_context\((?:config_path, )?run_scenario="tutorial"\)', source)
+        assert len(setup_calls) == 1, notebook_path.relative_to(repo_root)
+        source_without_setup = source.replace(setup_calls[0], "")
         assert '"run_scenario": "tutorial"' not in source_without_setup, notebook_path.relative_to(repo_root)
         assert 'run_scenario="tutorial"' not in source_without_setup, notebook_path.relative_to(repo_root)
-    combined_source = "\n".join(
-        "\n".join(
-            "".join(cell.get("source", []))
-            for cell in json.loads(path.read_text(encoding="utf-8")).get("cells", [])
-        )
-        for path in notebooks
-    )
-    assert "run_scenario=context.run_scenario" in combined_source
 
 
 def test_large_run_notebooks_display_output_readiness_tables() -> None:

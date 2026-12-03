@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convert missing CVM-H Salvus receiver files to normalized ASDF.
 
-This is a project workflow helper for the private CARC validation run.  Missing
+This is a project workflow helper for the cluster validation run.  Missing
 means an event has a Salvus ``receivers.h5`` under ``WAVEFORM_DATA`` but does not
 yet have ``{event_id}.asdf`` in the converted CVM-H synthetic inventory.
 """
@@ -17,20 +17,19 @@ import pandas as pd
 
 from spatial_vtk.io.synthetic_formats import SalvusConversionRequest, read_salvus_receivers_h5
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import REPO_ROOT, repo_path, site_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import REPO_ROOT, repo_path, site_path
 
-DEFAULT_RAW_ROOT = Path(
-    "/project2/jvidale_1700/Salvus_HPC/codebase/slurm_material_meshes/"
-    "cvmh_0.6x1.2_slurm_meshing/20260506_material_0.6x1.2/EVENTS"
-)
-DEFAULT_ASDF_ROOT = Path(
-    "/project2/jvidale_1700/ValidationToolkit/_synthetic_inventory/converted/"
-    "cvmh_20260506_material_0p6x1p2_mseed"
-)
-DEFAULT_METRICS_TABLE = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/tables/metrics_final_enriched.parquet")
-DEFAULT_EVENT_CSV = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/metadata/master_event_list.csv")
-DEFAULT_STATION_CSV = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/metadata/master_station_list.csv")
-DEFAULT_RUN_ROOT = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/cvmh_missing_asdf_conversion")
-DEFAULT_PYTHON = Path("/project2/jvidale_1700/miniforge3/envs/gmprocess/bin/python")
+
+DEFAULT_RAW_ROOT = site_path("Salvus_HPC/codebase/slurm_material_meshes/cvmh_0.6x1.2_slurm_meshing/20260506_material_0.6x1.2/EVENTS")
+DEFAULT_ASDF_ROOT = site_path("ValidationToolkit/_synthetic_inventory/converted/cvmh_20260506_material_0p6x1p2_mseed")
+DEFAULT_METRICS_TABLE = repo_path("runs/outputs/tables/metrics_final_enriched.parquet")
+DEFAULT_EVENT_CSV = repo_path("runs/inputs/metadata/master_event_list.csv")
+DEFAULT_STATION_CSV = repo_path("runs/inputs/metadata/master_station_list.csv")
+DEFAULT_RUN_ROOT = repo_path("runs/outputs/cvmh_missing_asdf_conversion")
+DEFAULT_PYTHON = site_path("miniforge3/envs/gmprocess/bin/python")
 
 EVENT_ID_ALIASES = ("event_id", "event", "event_name")
 EVENT_LAT_ALIASES = ("event_lat", "event_latitude", "source_lat", "source_latitude", "lat")
@@ -178,7 +177,7 @@ def write_slurm(args: argparse.Namespace) -> None:
 #SBATCH --error={logs}/svtk-cvmh-asdf_%A_%a.err
 
 set -euo pipefail
-cd /project2/jvidale_1700/spatial-vtk
+cd {REPO_ROOT}
 export PYTHONNOUSERSITE=1
 export PYTHONPATH=src
 export OMP_NUM_THREADS=1

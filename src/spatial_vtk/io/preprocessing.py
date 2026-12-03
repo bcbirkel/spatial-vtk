@@ -10,12 +10,14 @@ QC, metric, and figure steps can consume directly.
 Usage examples
 --------------
 Run configured Step 1 waveform preprocessing from a notebook or script:
+
   ``from spatial_vtk.io import load_standard_ingest_workflow_outputs``
   ``ingest_outputs = load_standard_ingest_workflow_outputs(cfg=cfg)``
   ``result = ingest_outputs.run_preprocessing_step_if_needed(context=context)``
 
 Call ``preprocess_waveform_files()`` directly only in advanced scripts that
 already own the event-station records and preprocessing policy:
+
   ``preprocess_waveform_files(records, config=cfg, preprocessing=WaveformPreprocessing(lowpass_hz=1.0, resample_hz=20.0))``
 """
 
@@ -792,8 +794,9 @@ def _resolve_output_root(output_root: str | Path | None, config: Any | None) -> 
         if value:
             return cfg.path_from_value(value)
         root_value = cfg.section("outputs.root")
-        if root_value:
-            return cfg.path_from_value(root_value) / "preprocessed_waveforms"
+        # Resolve the default ``outputs`` root against the config's project
+        # root, not the current working directory.
+        return cfg.path_from_value(root_value or "outputs") / "preprocessed_waveforms"
     return Path("outputs") / "preprocessed_waveforms"
 
 
