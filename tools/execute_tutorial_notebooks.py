@@ -84,6 +84,9 @@ FALLBACK_NOTEBOOK_RUNTIME_MODULES = {
 }
 
 
+LARGE_RUN_DEFAULT_SCENARIO = "tutorial"
+
+
 def _validation_checker_module() -> Any | None:
     """Return the validation checker module when it can be loaded."""
 
@@ -417,7 +420,17 @@ def execute_notebook(notebook_path: Path, *, repo_root: Path, timeout: int) -> d
             allow_errors=False,
             force_raise_errors=True,
         )
-        client.execute()
+        # Large-run notebooks read their scenario from SVTK_RUN_SCENARIO. They
+        # are verified here against the committed example data, which is the
+        # "tutorial" scenario, unless the caller chose another one.
+        scenario_defaulted = "docs/examples/large_run/" in result["path"] and "SVTK_RUN_SCENARIO" not in os.environ
+        if scenario_defaulted:
+            os.environ["SVTK_RUN_SCENARIO"] = LARGE_RUN_DEFAULT_SCENARIO
+        try:
+            client.execute()
+        finally:
+            if scenario_defaulted:
+                os.environ.pop("SVTK_RUN_SCENARIO", None)
         result["warnings"] = scan_notebook_outputs(notebook)
         result["errors"] = _notebook_errors(notebook)
     except Exception as exc:
