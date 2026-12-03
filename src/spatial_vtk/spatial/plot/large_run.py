@@ -4000,40 +4000,58 @@ def write_standard_geojson_corridor_figures(
         event_ids=outward_event_ids,
         station_region=corridor_station_region,
     )
-    pgv_corridor_field = metric_field_func(pgv_corridor_rows, "PGV", value_column=value_col)
-    pgv_corridor_bias = station_bias_func(
-        pgv_corridor_field,
-        value_col="field_value",
-        center_by_event=False,
-        min_events_per_station=1,
-    )
-    pgv_corridor_paths = comparison_records_func(outward_event_paths, pgv_corridor_rows)
-    rows.append(
-        _write_standard_notebook_figure(
-            "pgv_outward_corridor_station_map",
-            pgv_corridor_bias,
-            render_notebook_figure,
-            station_map_func,
-            outputs,
+    if len(pgv_corridor_rows) == 0:
+        # Small tutorial tables can have no PGV rows for the selected corridor
+        # events and station region; report that instead of failing the step.
+        pgv_map_path = outputs.figure_path(
             "station_metric_map_path",
-            spatial_settings,
-            pgv_corridor_bias,
             stem_parts=("step_05", "pgv", "outward_corridor", "la_basin_stations"),
-            include_basemap=True,
-            display_func=display_func,
-            value_col="mean_centered",
-            lon_col="lon",
-            lat_col="lat",
-            geojson_path=geojson_path,
-            polygon_selector="all",
-            polygon_alpha=0.10,
-            label_polygons=True,
-            corridors_df=outward_corridors,
-            events_df=events_in_outward_corridor,
-            records_df=corridor_pair_func(pgv_corridor_paths),
-            title="Mean PGV log2(obs/syn) Residual\nEvents in Outward Corridor; Stations in LA Basin",
         )
-    )
+        rows.append(
+            {
+                "artifact": "pgv_outward_corridor_station_map",
+                "status": "skipped_no_rows",
+                "row_count": 0,
+                "figure_path": str(pgv_map_path),
+                "figure_exists": pgv_map_path.exists(),
+                "message": "No PGV rows match the outward-corridor events and station region; the map was not drawn.",
+            }
+        )
+    else:
+        pgv_corridor_field = metric_field_func(pgv_corridor_rows, "PGV", value_column=value_col)
+        pgv_corridor_bias = station_bias_func(
+            pgv_corridor_field,
+            value_col="field_value",
+            center_by_event=False,
+            min_events_per_station=1,
+        )
+        pgv_corridor_paths = comparison_records_func(outward_event_paths, pgv_corridor_rows)
+        rows.append(
+            _write_standard_notebook_figure(
+                "pgv_outward_corridor_station_map",
+                pgv_corridor_bias,
+                render_notebook_figure,
+                station_map_func,
+                outputs,
+                "station_metric_map_path",
+                spatial_settings,
+                pgv_corridor_bias,
+                stem_parts=("step_05", "pgv", "outward_corridor", "la_basin_stations"),
+                include_basemap=True,
+                display_func=display_func,
+                value_col="mean_centered",
+                lon_col="lon",
+                lat_col="lat",
+                geojson_path=geojson_path,
+                polygon_selector="all",
+                polygon_alpha=0.10,
+                label_polygons=True,
+                corridors_df=outward_corridors,
+                events_df=events_in_outward_corridor,
+                records_df=corridor_pair_func(pgv_corridor_paths),
+                title="Mean PGV log2(obs/syn) Residual\nEvents in Outward Corridor; Stations in LA Basin",
+            )
+        )
     return StandardGeoJSONCorridorFigureResult(
         rows=tuple(rows),
         boundary_crossing_preview=corridor_preview_func(boundary_crossing_paths),
