@@ -145,6 +145,8 @@ jobs:
               for item in json.loads(report.read_text()):
                   for error in item.get("errors") or []:
                       print(f"{item.get('path')}: cell {error.get('cell')}: {error.get('ename')}: {str(error.get('evalue'))[:2000]}")
+                  for warning in item.get("warnings") or []:
+                      print(f"{item.get('path')}: warning: {str(warning)[:2000]}")
           else:
               print("No notebook execution report was written.")
           PY
