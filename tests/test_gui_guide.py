@@ -112,6 +112,68 @@ def test_every_output_reference_is_registered(project):
             assert resolved.display, f"{task.key}: {ref.source} did not resolve"
 
 
+def test_figure_options_offer_values_from_the_input_table(project, tmp_path):
+    _config_path, cfg = project
+    table = tmp_path / "metrics_long.parquet"
+    pd.DataFrame(
+        {
+            "station": ["AAA", "BBB", "AAA"],
+            "metric": ["PGA", "PGV", "PGA"],
+            "passband": ["1-2 sec", "2-3 sec", "1-2 sec"],
+            "model": ["model_a", "model_a", "model_b"],
+            "component": ["Z", "R", "Z"],
+            "log2_residual": [0.1, -0.2, 0.3],
+            "distance_km": [10.0, 20.0, 30.0],
+        }
+    ).to_parquet(table)
+
+    def choices(dest, **kwargs):
+        return guide.figure_option_choices(dest, table=table, cfg=cfg, **kwargs)
+
+    assert choices("metric") == ["PGA", "PGV"]
+    assert choices("passband") == ["1-2 sec", "2-3 sec"]
+    assert choices("model") == ["model_a", "model_b"]
+    assert choices("components") == ["R", "Z"]
+    assert choices("value_col") == ["log2_residual", "distance_km"]
+    assert "station" in choices("group_col") and "station" not in choices("y_col")
+    assert choices("dep")[:2] == ["PGA", "PGV"]
+    assert choices("compare_to", selected={"indep": "station"}) == ["AAA", "BBB"]
+    assert choices("fit") == ["linear", "lowess"]
+    assert choices("title") is None
+    # Before the table exists there is nothing to choose, never a free-text box.
+    assert guide.figure_option_choices("metric", table=None, cfg=cfg) == []
+    assert guide.figure_option_choices("value_col", table=None, cfg=cfg) == []
+    assert guide.figure_option_choices("model", table=None, cfg=cfg) == ["model_a"]
+
+
+def test_every_common_figure_option_is_a_dropdown_or_deliberately_free(project):
+    import spatial_vtk.cli as cli
+
+    _config_path, cfg = project
+    for dest in cli.COMMON_FIGURE_OPTION_KEYS - {"connect_points"}:
+        result = guide.figure_option_choices(dest, table=None, cfg=cfg)
+        assert result is not None or dest in guide.FIGURE_FREE_OPTIONS, dest
+
+
+def test_figures_only_offer_options_their_function_accepts():
+    import spatial_vtk.cli as cli
+
+    accepted = guide.accepted_figure_options(cli.METRICS_PLOT_COMMANDS["example-metric-pairs"].function)
+    assert accepted is not None
+    assert "metric" not in accepted and "model" not in accepted
+    assert guide.accepted_figure_options("spatial_vtk.no_such.function") is None
+
+
+def test_command_options_have_known_choices(project):
+    _config_path, cfg = project
+    assert "amplitude" in guide.command_option_choices("metric_group", cfg)
+    assert "PGA" in guide.command_option_choices("metric", cfg)
+    assert guide.command_option_choices("passband", cfg) == ["1-2", "2-3", "3-5"]
+    assert guide.command_option_choices("model", cfg) == ["model_a"]
+    assert guide.command_option_choices("output_mode", cfg)[-1] == "full"
+    assert guide.command_option_choices("figure_output", cfg) is None
+
+
 def test_guided_maps_ask_for_the_imagery_basemap():
     for key in ("context_map", "station_bias_map", "corridor_map"):
         args = guide.TASK_BY_KEY[key].commands[0].args

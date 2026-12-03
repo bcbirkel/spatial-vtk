@@ -312,19 +312,31 @@ def _free_port(preferred: int) -> int:
 # --------------------------------------------------------------------------- generic option widgets
 
 
-def _field_widget(spec: FieldSpec, key: str, cfg: Any, *, label: str | None = None, help_text: str | None = None) -> Any:
-    """Draw the widget for one command option."""
+def _field_widget(spec: FieldSpec, key: str, cfg: Any, *, label: str | None = None, help_text: str | None = None, choices: list[str] | None = None, empty_hint: str = "") -> Any:
+    """Draw the widget for one command option.
+
+    When ``choices`` is given the option is a dropdown of those values (an
+    empty list draws a disabled dropdown that says why). Free text is used
+    only for options that have no set of valid values, such as a title.
+    """
 
     label = label or spec.label
     help_text = help_text or spec.help or None
     default = spec.default
-    if spec.dest == "bounds":
-        options = ["", *guide.project_choices("bounds", cfg)]
-        return st.selectbox(label, options, key=key, help=help_text, format_func=lambda value: value or "(whole dataset)")
-    if spec.dest == "model" and guide.project_choices("models", cfg):
-        return st.multiselect(label, guide.project_choices("models", cfg), key=key, help=help_text, placeholder="All models")
-    if spec.dest in {"component", "components"}:
-        return st.multiselect(label, guide.project_choices("components", cfg) or ["Z", "R", "T"], key=key, help=help_text, placeholder="All components")
+    many = spec.kind in ("list", "repeat")
+    if choices is None and spec.dest == "bounds":
+        choices = guide.project_choices("bounds", cfg)
+    if choices is None and spec.kind != "bool" and not spec.choices:
+        choices = guide.command_option_choices(spec.dest, cfg)
+    if choices is not None:
+        if not choices:
+            st.selectbox(label, [empty_hint or "No options available yet"], key=f"{key}.empty", help=help_text, disabled=True)
+            return [] if many else None
+        if many:
+            return st.multiselect(label, choices, key=key, help=help_text, placeholder="All")
+        options = ["", *[item for item in choices if item != ""]]
+        index = options.index(str(default)) if default is not None and str(default) in options else 0
+        return st.selectbox(label, options, index=index, key=key, help=help_text, format_func=lambda value: value or "(not set)")
     if spec.kind == "bool":
         return st.checkbox(label, value=bool(default), key=key, help=help_text)
     if spec.kind == "choice":
@@ -340,7 +352,7 @@ def _field_widget(spec: FieldSpec, key: str, cfg: Any, *, label: str | None = No
         except ValueError:
             st.error(f"{label} must be a number.")
             return None
-    if spec.kind in ("list", "repeat"):
+    if many:
         text = st.text_input(label, value="", key=key, help=((help_text or "") + " Separate several values with commas.").strip())
         return [part.strip() for part in text.split(",") if part.strip()]
     if spec.kind == "path":
@@ -785,22 +797,41 @@ def page_figures() -> None:
                 st.markdown("**Creates**")
                 _file_lines([output], creating=True)
             all_fields = [item for item in _parser_index().get(path, []) if item.dest not in {"config", "run_scenario"} and item.option]
-            is_map = any(item.dest == "basemap" for item in all_fields)
-            fields = [item for item in all_fields if item.dest not in {"basemap", "no_basemap", "basemap_source"}]
+            # Only offer the options this figure's function understands.
+            accepted = guide.accepted_figure_options(spec.function)
+            optional_keys = cli.COMMON_FIGURE_OPTION_KEYS | {"bounds"}
+            is_map = any(item.dest == "basemap" for item in all_fields) and (accepted is None or "add_basemap" in accepted)
+            fields = [
+                item
+                for item in all_fields
+                if item.dest not in {"basemap", "no_basemap", "basemap_source"} and (accepted is None or item.dest not in optional_keys or item.dest in accepted)
+            ]
+            # Dropdowns list what is really in the table this figure reads.
+            chosen_input = str(st.session_state.get(f"{key}.input_table") or "").strip()
+            table = Path(chosen_input).expanduser() if chosen_input else (resolved_reads[0].path if resolved_reads else None)
+            table = table if table is not None and table.is_file() else None
+            hint = "Shown once the input table exists" if spec.input_key or chosen_input else "This figure has no input table"
             main = [item for item in fields if item.dest in guide.FIGURE_MAIN_OPTIONS]
             main.sort(key=lambda item: list(guide.FIGURE_MAIN_OPTIONS).index(item.dest))
             values: dict[str, Any] = {}
+
+            def draw(item: FieldSpec, label: str | None = None, help_text: str | None = None) -> None:
+                choices = guide.project_choices("bounds", cfg) if item.dest == "bounds" else guide.figure_option_choices(item.dest, table=table, cfg=cfg, selected=values)
+                values[item.dest] = _field_widget(item, f"{key}.{item.dest}", cfg, label=label, help_text=help_text, choices=choices, empty_hint=hint)
+
             columns = st.columns(3)
             for index, item in enumerate(main):
                 label, help_text = guide.FIGURE_MAIN_OPTIONS[item.dest]
                 with columns[index % 3]:
-                    values[item.dest] = _field_widget(item, f"{key}.{item.dest}", cfg, label=label, help_text=help_text)
+                    draw(item, label, help_text)
             basemap = is_map and st.checkbox("Draw the satellite basemap (Esri World Imagery)", value=True, key=f"{key}.basemap", help="Map tiles are downloaded the first time an area is drawn, then reused from a local cache.")
             if st.toggle("More settings", key=f"{key}.more"):
                 columns = st.columns(2)
-                for index, item in enumerate(spec_field for spec_field in fields if spec_field.dest not in guide.FIGURE_MAIN_OPTIONS):
+                # ``indep`` is drawn before ``compare_to`` so the comparison list can follow it.
+                rest = sorted((item for item in fields if item.dest not in guide.FIGURE_MAIN_OPTIONS), key=lambda item: item.dest == "compare_to")
+                for index, item in enumerate(rest):
                     with columns[index % 2]:
-                        values[item.dest] = _field_widget(item, f"{key}.{item.dest}", cfg)
+                        draw(item)
             try:
                 argv = build_argv(path, fields, values)
                 if is_map:

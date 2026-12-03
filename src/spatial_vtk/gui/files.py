@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -130,6 +131,94 @@ def table_columns(path: str | Path) -> list[str]:
     return [str(name) for name in pd.read_csv(file_path, nrows=0).columns]
 
 
+@dataclass(frozen=True)
+class TableProfile:
+    """Column names of a table, and which of them hold numbers."""
+
+    columns: tuple[str, ...] = ()
+    numeric: tuple[str, ...] = ()
+
+
+def table_profile(path: str | Path | None) -> TableProfile:
+    """Return the columns of a table, or an empty profile if it cannot be read.
+
+    Results are cached per file version, so pages can ask on every redraw.
+    """
+
+    if not path:
+        return TableProfile()
+    file_path = Path(path)
+    try:
+        return _table_profile(str(file_path), file_path.stat().st_mtime)
+    except Exception:
+        return TableProfile()
+
+
+@lru_cache(maxsize=128)
+def _table_profile(path_text: str, _mtime: float) -> TableProfile:
+    """Read column names and numeric columns from a table header."""
+
+    file_path = Path(path_text)
+    if file_path.suffix.lower() in {".parquet", ".pq"}:
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        schema = pq.read_schema(file_path)
+        numeric = tuple(str(item.name) for item in schema if pa.types.is_integer(item.type) or pa.types.is_floating(item.type) or pa.types.is_decimal(item.type))
+        return TableProfile(tuple(str(name) for name in schema.names), numeric)
+    import pandas as pd
+
+    sample = pd.read_csv(file_path, nrows=500)
+    numeric = tuple(str(name) for name in sample.columns if pd.api.types.is_numeric_dtype(sample[name]) and not pd.api.types.is_bool_dtype(sample[name]))
+    return TableProfile(tuple(str(name) for name in sample.columns), numeric)
+
+
+def column_values(path: str | Path | None, column: str, *, limit: int = 300) -> list[str]:
+    """Return the distinct values of one table column, sorted.
+
+    Parameters
+    ----------
+    path
+        CSV or parquet table.
+    column
+        Column to read. Only this column is loaded.
+    limit
+        Columns with more distinct values than this are treated as not
+        being a list of categories, and ``[]`` is returned.
+
+    Returns
+    -------
+    list of str
+        Distinct non-empty values; ``[]`` when the table or column is missing.
+    """
+
+    if not path or not column:
+        return []
+    file_path = Path(path)
+    try:
+        return list(_column_values(str(file_path), file_path.stat().st_mtime, str(column), int(limit)))
+    except Exception:
+        return []
+
+
+@lru_cache(maxsize=512)
+def _column_values(path_text: str, _mtime: float, column: str, limit: int) -> tuple[str, ...]:
+    """Read the distinct values of one column."""
+
+    import pandas as pd
+
+    file_path = Path(path_text)
+    if file_path.suffix.lower() in {".parquet", ".pq"}:
+        import pyarrow.compute as pc
+        import pyarrow.parquet as pq
+
+        values = pc.unique(pq.read_table(file_path, columns=[column]).column(column)).to_pylist()
+    else:
+        values = pd.read_csv(file_path, usecols=[column], dtype=str)[column].dropna().unique().tolist()
+    clean = sorted({str(item).strip() for item in values if item is not None and str(item).strip() and str(item).strip().lower() != "nan"})
+    return tuple(clean) if len(clean) <= limit else ()
+
+
 def missing_column_groups(columns: Iterable[str], groups: Sequence[Sequence[str]]) -> list[str]:
     """Check a table header against required columns.
 
@@ -159,6 +248,9 @@ def missing_column_groups(columns: Iterable[str], groups: Sequence[Sequence[str]
 __all__ = [
     "CONFIG_SUFFIXES",
     "Entry",
+    "TableProfile",
+    "column_values",
+    "table_profile",
     "GEOJSON_SUFFIXES",
     "IMAGE_SUFFIXES",
     "TABLE_SUFFIXES",

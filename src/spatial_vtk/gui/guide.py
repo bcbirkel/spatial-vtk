@@ -584,13 +584,167 @@ FIGURE_FAMILIES: tuple[tuple[str, tuple[str, ...], str], ...] = (
 # Options shown first on the figure page, with plain-language labels.
 FIGURE_MAIN_OPTIONS: dict[str, tuple[str, str]] = {
     "bounds": ("Map area", "Named map window from your config."),
-    "metric": ("Metric", "For example PGA, PGV or PSA."),
+    "metric": ("Metric", "The metrics found in the input table."),
     "model": ("Velocity model", "Leave empty for all models."),
-    "passband": ("Period band", "For example '1-2 sec'. Leave empty for all bands."),
+    "passband": ("Period band", "Leave empty for all bands."),
     "components": ("Components", "For waveform figures: Z, R, T."),
-    "value_col": ("Value to plot", "Usually log2_residual."),
+    "value_col": ("Value to plot", "The numeric columns of the input table."),
     "title": ("Figure title", "Leave empty for the default title."),
 }
+
+
+# Which column of a figure's input table lists the values an option can take.
+FIGURE_VALUE_COLUMNS: dict[str, tuple[str, ...]] = {
+    "metric": ("metric",),
+    "passband": ("passband", "band"),
+    "bin_label": ("bin_label", "passband", "band"),
+    "model": ("model",),
+    "component": ("component",),
+    "components": ("component",),
+    "mode": ("mode",),
+}
+FIGURE_NUMERIC_COLUMN_OPTIONS = ("value_col", "score_col", "y_col")
+FIGURE_ANY_COLUMN_OPTIONS = ("x_col", "group_col", "color_col", "indep", "colorby")
+FIGURE_FIXED_CHOICES: dict[str, tuple[str, ...]] = {"fit": ("linear", "lowess")}
+FIGURE_FREE_OPTIONS = ("title", "scale", "time_limit_s", "max_records", "max_traces", "sidecar_rows")
+
+
+def figure_option_choices(dest: str, *, table: str | Path | None, cfg: Any, selected: Mapping[str, Any] | None = None) -> list[str] | None:
+    """Return the values a figure option can take, read from real data.
+
+    Parameters
+    ----------
+    dest
+        Option name, such as ``"metric"`` or ``"value_col"``.
+    table
+        The figure's input table, or ``None`` when it does not exist yet.
+    cfg
+        Loaded project config, used for models, components and regions.
+    selected
+        Values already chosen for other options (``compare_to`` lists the
+        categories of the chosen ``indep`` column).
+
+    Returns
+    -------
+    list of str or None
+        Choices to offer. An empty list means "nothing to choose from yet";
+        ``None`` means the option is free-form (a title, a number).
+    """
+
+    from spatial_vtk.gui.files import column_values, table_profile
+
+    if dest in FIGURE_FREE_OPTIONS:
+        return None
+    if dest in FIGURE_FIXED_CHOICES:
+        return list(FIGURE_FIXED_CHOICES[dest])
+    profile = table_profile(table)
+    if dest in FIGURE_NUMERIC_COLUMN_OPTIONS:
+        return list(profile.numeric)
+    if dest in FIGURE_ANY_COLUMN_OPTIONS:
+        return list(profile.columns)
+    if dest == "mode":
+        modes = [name[: -len("_score")] for name in profile.columns if name.endswith("_score")]
+        if modes:
+            return modes
+    if dest in FIGURE_VALUE_COLUMNS:
+        for column in FIGURE_VALUE_COLUMNS[dest]:
+            if column in profile.columns:
+                values = column_values(table, column)
+                if values:
+                    return values
+        if dest == "model":
+            return project_choices("models", cfg)
+        if dest in ("component", "components"):
+            return project_choices("components", cfg)
+        return []
+    if dest == "dep":
+        metrics = column_values(table, "metric") if "metric" in profile.columns else []
+        return [*metrics, *[name for name in profile.numeric if name not in metrics]]
+    if dest in ("station_regions", "event_regions"):
+        return region_names(cfg)
+    if dest == "compare_to":
+        column = str((selected or {}).get("indep") or "")
+        if column and column in profile.columns:
+            return column_values(table, column)
+        return region_names(cfg)
+    return None
+
+
+def region_names(cfg: Any) -> list[str]:
+    """Return the names of the regions in the project's GeoJSON file."""
+
+    resolved = resolve_ref(REGIONS_IN, cfg)
+    if not resolved.exists or resolved.path is None:
+        return []
+    try:
+        import json
+
+        features = json.loads(resolved.path.read_text(encoding="utf-8")).get("features") or []
+        names = [str((feature.get("properties") or {}).get("name") or "").strip() for feature in features]
+        return sorted({name for name in names if name})
+    except Exception:
+        return []
+
+
+def accepted_figure_options(function_path: str) -> set[str] | None:
+    """Return the keyword arguments a plotting function accepts.
+
+    ``None`` means the function takes ``**kwargs`` (or cannot be inspected),
+    so every option may apply.
+    """
+
+    import importlib
+    import inspect
+
+    try:
+        module_name, _, attr = function_path.rpartition(".")
+        signature = inspect.signature(getattr(importlib.import_module(module_name), attr))
+    except Exception:
+        return None
+    if any(parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in signature.parameters.values()):
+        return None
+    return set(signature.parameters)
+
+
+def command_option_choices(dest: str, cfg: Any) -> list[str] | None:
+    """Return known choices for a workflow command option, or ``None``."""
+
+    from spatial_vtk.config.metric_catalog import ALL_METRIC_GROUPS, ALL_METRICS
+
+    metrics = (cfg.section("metrics") or {}) if cfg is not None else {}
+    if dest == "metric_group":
+        return ["all", *ALL_METRIC_GROUPS]
+    if dest == "metric":
+        return ["all", *ALL_METRICS]
+    if dest in ("component", "components"):
+        return list(dict.fromkeys([*project_choices("components", cfg), "Z", "R", "T", "N", "E"]))
+    if dest == "model":
+        return project_choices("models", cfg)
+    if dest in ("passband", "band"):
+        return [f"{_plain_number(band[0])}-{_plain_number(band[1])}" for band in (metrics.get("passbands") or []) if isinstance(band, (list, tuple)) and len(band) == 2]
+    if dest == "transform":
+        return [*RESIDUAL_TRANSFORMS, *SCORE_TRANSFORMS]
+    if dest == "output_mode":
+        return ["observed", "synthetic", "residual", "gof", "full"]
+    if dest == "delay_method":
+        return ["phasenet_cycle", "bounded", "legacy"]
+    if dest in ("residual_column",):
+        return project_choices("residuals", cfg)
+    if dest in ("score_column",):
+        return project_choices("scores", cfg)
+    if dest == "selector":
+        return ["all", *region_names(cfg)]
+    return None
+
+
+def _plain_number(value: Any) -> str:
+    """Format a number without a trailing ``.0``."""
+
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return str(value)
+    return str(int(number)) if number.is_integer() else str(number)
 
 
 def figure_title(name: str) -> str:
@@ -829,6 +983,11 @@ def project_choices(name: str, cfg: Any) -> list[str]:
             configured = [item for item in transforms if item in known]
             return configured or list(known)
         if name == "metrics":
+            from spatial_vtk.gui.files import column_values
+
+            computed = column_values(_spatial_metrics_table(cfg), "metric")
+            if computed:
+                return ["all", *computed]
             chosen = metrics.get("metrics") or (cfg.section("spatial") or {}).get("metric") or []
             chosen = [chosen] if isinstance(chosen, str) else list(chosen)
             return list(dict.fromkeys([*map(str, chosen), *COMMON_METRICS]))
@@ -939,6 +1098,10 @@ __all__ = [
     "BASEMAP_ARGS",
     "BASEMAP_SOURCE",
     "Command",
+    "accepted_figure_options",
+    "command_option_choices",
+    "figure_option_choices",
+    "region_names",
     "FIGURE_FAMILIES",
     "FIGURE_MAIN_OPTIONS",
     "FileRef",
