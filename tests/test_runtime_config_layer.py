@@ -2868,7 +2868,10 @@ outputs:
 
     waveform_calls: list[dict[str, object]] = []
 
-    def fake_write_waveform_comparison(outputs, **kwargs):  # noqa: ANN001, ANN202
+    def fake_write_waveform_comparison(outputs, settings, **kwargs):  # noqa: ANN001, ANN202
+        # The helper requires figure settings; the QC input bundle supplies
+        # the notebook waveform settings when the caller passes none.
+        assert settings is not None
         waveform_calls.append({"outputs": outputs, "kwargs": kwargs})
         return "waveform-result"
 

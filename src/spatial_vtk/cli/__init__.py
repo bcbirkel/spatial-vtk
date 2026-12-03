@@ -505,6 +505,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_map_commands(subparsers)
     _add_visualize_commands(subparsers)
     _add_dashboard_commands(subparsers)
+    _add_gui_command(subparsers)
     _add_call_command(subparsers)
     _normalize_config_path_arguments(parser)
     return parser
@@ -1569,6 +1570,43 @@ def _add_spatial_commands(subparsers: argparse._SubParsersAction[argparse.Argume
     )
     corridors.add_argument("--verbose", action="store_true", help="Print elapsed-time progress for Slurm logs.")
     corridors.set_defaults(handler=_cmd_spatial_corridors)
+
+
+def _add_gui_command(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register the guided Spatial-VTK workbench command."""
+
+    gui = subparsers.add_parser("gui", help="Open the guided Spatial-VTK workbench in a web browser.")
+    gui.add_argument("--config", default=None, help="Spatial-VTK config file to open. You can also choose or create one inside the workbench.")
+    gui.add_argument("--run-scenario", default=None, help="Named run_scenarios overlay to select when the workbench opens.")
+    gui.add_argument("--workspace", default=None, help="Folder where the workbench keeps its job logs. Defaults to the config's project root.")
+    gui.add_argument("--port", type=int, default=8500, help="Streamlit server port.")
+    gui.add_argument("--address", default="127.0.0.1", help="Streamlit server address.")
+    gui.add_argument("--no-show", action="store_true", help="Do not open a browser window.")
+    gui.add_argument("--no-wait", action="store_true", help="Return immediately instead of waiting for the workbench to stop.")
+    gui.set_defaults(handler=_cmd_gui)
+
+
+def _cmd_gui(args: argparse.Namespace) -> int:
+    """Run ``svtk gui``."""
+
+    from spatial_vtk.gui import launch_gui
+
+    process = launch_gui(
+        config_path=args.config,
+        run_scenario=args.run_scenario,
+        workspace=args.workspace,
+        server_address=args.address,
+        server_port=args.port,
+        show=not args.no_show,
+    )
+    print(f"Spatial-VTK workbench running at http://{args.address}:{args.port} (pid {process.pid}). Press Ctrl+C to stop.", flush=True)
+    if args.no_wait:
+        return 0
+    try:
+        return int(process.wait() or 0)
+    except KeyboardInterrupt:
+        process.terminate()
+        return 0
 
 
 def _add_dashboard_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:

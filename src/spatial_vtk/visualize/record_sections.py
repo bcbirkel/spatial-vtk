@@ -1185,7 +1185,10 @@ def plot_observed_synthetic_record_section(
         ax.set_xlim(0.0, max(max_time, 1.0))
         ax.grid(True, alpha=0.18)
     axes[0].set_ylabel("Distance (km)" if distance_col in rows.columns else "Record")
-    axes[0].legend(loc="upper right")
+    # A section with no plotted traces has nothing to label; calling legend()
+    # then only emits a matplotlib warning.
+    if axes[0].get_legend_handles_labels()[0]:
+        axes[0].legend(loc="upper right")
     fig.suptitle(title_with_subtitle(title, filter_label), y=0.99)
     fig.tight_layout(rect=(0.0, 0.0, 0.82 if annotate_records else 1.0, 0.95))
     sidecar_df = pd.concat(plotted_frames, ignore_index=True, sort=False) if plotted_frames else pd.DataFrame()

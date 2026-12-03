@@ -172,7 +172,12 @@ def _draw_cached_geotiff_basemap(ax: Any, *, tif_path: Path, xlim: tuple[float, 
             else:
                 return False
             src_crs = src.crs
-            if src_crs is not None and str(src_crs).upper() != dst_crs.upper():
+            if src_crs is None:
+                # A tile raster written without a CRS (for example by an
+                # environment with a broken PROJ database) cannot be placed
+                # on the map; treat it as unusable so tiles are fetched again.
+                return False
+            if str(src_crs).upper() != dst_crs.upper():
                 dst_transform, dst_width, dst_height = calculate_default_transform(
                     src_crs,
                     dst_crs,
@@ -199,6 +204,9 @@ def _draw_cached_geotiff_basemap(ax: Any, *, tif_path: Path, xlim: tuple[float, 
             if len(band_indexes) == 1:
                 bands = np.repeat(bands, 3, axis=0)
             rgb = np.moveaxis(bands, 0, -1)
+        if not rgb.any():
+            # An all-zero raster is a failed download, not a basemap.
+            return False
         ax.imshow(
             rgb,
             extent=(left, right, bottom, top),

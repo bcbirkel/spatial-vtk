@@ -187,6 +187,10 @@ def test_metric_qc_lookup_warns_when_parquet_predicate_pushdown_falls_back(tmp_p
     fake_parquet.ParquetFile = _FakeParquetFile
     fake_parquet.read_table = _failing_filtered_read
     fake_pyarrow.parquet = fake_parquet
+    # pandas 3 reaches into pyarrow (``pa.types``, ``pa.compute``) for
+    # string-backed columns, so everything not faked here stays real.
+    real_pyarrow = pytest.importorskip("pyarrow")
+    fake_pyarrow.__getattr__ = lambda name: getattr(real_pyarrow, name)
     monkeypatch.setitem(sys.modules, "pyarrow", fake_pyarrow)
     monkeypatch.setitem(sys.modules, "pyarrow.parquet", fake_parquet)
     tasks = [SimpleNamespace(event_id="e1", station="ABC", component="Z")]

@@ -1209,9 +1209,14 @@ def test_metric_maps_include_metric_value_titles_and_reserved_colorbar_space(tmp
     assert "PSA oscillator periods" in period_title
 
     # The colorbar must stay clear of the suptitle.
+    # The plot functions close their figures, and newer matplotlib then leaves
+    # a base canvas without a renderer, so draw on an explicit Agg canvas.
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
     for figure in (model_map, period_map):
-        figure.canvas.draw()
-        renderer = figure.canvas.get_renderer()
+        canvas = FigureCanvasAgg(figure)
+        canvas.draw()
+        renderer = canvas.get_renderer()
         title_bottom = figure._suptitle.get_window_extent(renderer).transformed(figure.transFigure.inverted()).y0
         colorbar_top = figure.axes[-1].get_position().y1
         assert colorbar_top < title_bottom

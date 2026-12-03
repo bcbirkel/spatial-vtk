@@ -15,6 +15,7 @@ statistics, mapping, and dashboard preparation.
    data_formats
    configuration
    package_overview
+   workbench
    examples/index
    reference/index
    support/troubleshooting
