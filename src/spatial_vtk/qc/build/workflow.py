@@ -341,13 +341,21 @@ class StandardQCInputResult:
         event_id: str | Sequence[str] | None = None,
         passband: str | None = None,
         plot_options: dict[str, Any] | None = None,
+        settings: Any | None = None,
     ) -> object:
         """Write a bounded post-QC waveform comparison from this output bundle."""
 
         from spatial_vtk.visualize.waveforms import write_waveform_comparison_from_notebook_settings
 
+        if settings is None:
+            # Default to the environment-backed waveform figure settings the
+            # tutorial notebooks use.
+            from spatial_vtk.config.notebook import notebook_figure_settings
+
+            settings = notebook_figure_settings("waveform")
         return write_waveform_comparison_from_notebook_settings(
             self.outputs,
+            settings,
             component=component,
             max_records=max_records,
             max_distance_km=max_distance_km,

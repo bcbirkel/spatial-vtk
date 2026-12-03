@@ -3728,6 +3728,7 @@ def load_standard_geojson_plotting_inputs(
         },
         cfg=cfg,
     )
+    ingest_tables = _prefer_preprocessed_event_stations(ingest_tables, cfg=cfg)
     geojson_tables = geojson_outputs.load_tables(
         {"comparison_eligible": "comparison_eligible_path"},
         cfg=cfg,
@@ -4041,6 +4042,29 @@ def write_standard_geojson_corridor_figures(
     )
 
 
+def _prefer_preprocessed_event_stations(tables: Any, *, cfg: Any | None = None) -> Any:
+    """Use the preprocessed event-station records for waveform figures.
+
+    Waveform figures read the ``observed_processed_waveform`` and
+    ``synthetic_processed_waveform`` columns, which only the records table
+    written by waveform preprocessing has. The Step 1 table is kept when
+    preprocessing has not been run or its table cannot be read.
+    """
+
+    try:
+        from spatial_vtk.io import preprocessed_waveform_metadata_paths
+        from spatial_vtk.io.tables import read_table
+
+        path = Path(preprocessed_waveform_metadata_paths(config=cfg).event_station_path)
+        if not path.exists():
+            return tables
+        updated = dict(tables)
+        updated["event_stations"] = read_table(path)
+        return updated
+    except Exception:
+        return tables
+
+
 def load_standard_additional_plotting_inputs(
     *,
     cfg: Any | None = None,
@@ -4080,6 +4104,7 @@ def load_standard_additional_plotting_inputs(
         },
         cfg=cfg,
     )
+    ingest_tables = _prefer_preprocessed_event_stations(ingest_tables, cfg=cfg)
     plotting_tables = plotting_outputs.load_tables(
         {"comparison_eligible": "comparison_eligible_path"},
         cfg=cfg,

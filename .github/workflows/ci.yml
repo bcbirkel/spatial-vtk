@@ -51,7 +51,11 @@ jobs:
         run: |
           PYTHONPYCACHEPREFIX=/tmp/svtk_pycache python -m compileall -q src tests tools
 
+      # argparse formats usage text differently across Python versions, so the
+      # generated reference is compared on one version only. The docs job
+      # below runs the same check on its own Python.
       - name: Check generated CLI reference
+        if: matrix.python-version == '3.12'
         run: |
           PYTHONPATH=src python tools/generate_cli_reference.py --check
 
@@ -128,6 +132,22 @@ jobs:
       - name: Execute tutorial notebooks
         run: |
           MPLCONFIGDIR=/tmp/mplconfig_svtk python tools/execute_tutorial_notebooks.py --clean --include-large-run
+
+      - name: Show notebook errors
+        if: failure()
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = Path("outputs/tutorials/notebook_execution_report.json")
+          if report.exists():
+              for item in json.loads(report.read_text()):
+                  for error in item.get("errors") or []:
+                      print(f"{item.get('path')}: cell {error.get('cell')}: {error.get('ename')}: {str(error.get('evalue'))[:2000]}")
+          else:
+              print("No notebook execution report was written.")
+          PY
 
       - name: Build source distribution and wheel
         run: |
