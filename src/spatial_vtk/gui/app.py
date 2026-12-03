@@ -243,6 +243,28 @@ def _file_lines(items: list[guide.ResolvedFile], *, creating: bool = False) -> N
             st.caption(item.note)
 
 
+def _figures_from_log(log: str) -> list[Path]:
+    """Return the image files a job reported writing, in log order."""
+
+    found: list[Path] = []
+    for line in log.splitlines():
+        token = line.strip().rsplit(": ", 1)[-1].strip()
+        if not token.lower().endswith(gui_files.IMAGE_SUFFIXES):
+            continue
+        path = Path(token).expanduser()
+        if path.is_file() and path not in found:
+            found.append(path)
+    return found
+
+
+def _show_figures(paths: list[Path], labels: dict[Path, str] | None = None) -> None:
+    """Show figures full width, each captioned with its full path."""
+
+    for path in paths:
+        label = (labels or {}).get(path)
+        st.image(str(path), caption=f"{label}: {path}" if label else str(path))
+
+
 def _preview_file(path: Path) -> None:
     """Show a table, image or text file."""
 
@@ -336,7 +358,7 @@ def _option_widget(option: guide.Option, key: str, cfg: Any) -> Any:
         choices = guide.option_choices(option, cfg)
         if option.kind == "multi":
             return st.multiselect(option.label, choices, default=list(option.default or ()), key=key, help=help_text)
-        if option.choices_from != "bounds" and "" not in choices:
+        if option.choices_from not in guide.REQUIRED_CHOICES and "" not in choices:
             choices = ["", *choices]
         if not choices:
             return st.text_input(option.label, value=str(option.default or ""), key=key, help=help_text)
@@ -453,9 +475,11 @@ def _task_card(task: guide.Task, number: int, cfg: Any, store: JobStore, latest:
             with st.expander(f"Log of the last run · {job.status}", expanded=status.state in ("running", "failed")):
                 st.code(store.log(job.job_id, tail_lines=60) or "(no output yet)", language="text")
         existing = [item for item in creates if item.exists and item.path is not None]
-        for item in existing:
-            if item.path.suffix.lower() in gui_files.IMAGE_SUFFIXES:
-                st.image(str(item.path), caption=f"{item.label}: {item.path}")
+        labels = {item.path: item.label for item in existing if item.path.suffix.lower() in gui_files.IMAGE_SUFFIXES}
+        figures = list(labels)
+        if job is not None and job.status == "succeeded" and str(job.task) == task.key:
+            figures += [path for path in _figures_from_log(store.log(job.job_id, tail_lines=None)) if path not in figures]
+        _show_figures(figures, labels)
         tables = [item for item in existing if item.path.suffix.lower() not in gui_files.IMAGE_SUFFIXES]
         if tables and st.toggle("Show results", key=f"{key}.results"):
             choice = st.selectbox("Result", tables, format_func=lambda item: item.label, key=f"{key}.result_pick", label_visibility="collapsed")
@@ -760,7 +784,9 @@ def page_figures() -> None:
             with creates_col:
                 st.markdown("**Creates**")
                 _file_lines([output], creating=True)
-            fields = [item for item in _parser_index().get(path, []) if item.dest not in {"config", "run_scenario"} and item.option]
+            all_fields = [item for item in _parser_index().get(path, []) if item.dest not in {"config", "run_scenario"} and item.option]
+            is_map = any(item.dest == "basemap" for item in all_fields)
+            fields = [item for item in all_fields if item.dest not in {"basemap", "no_basemap", "basemap_source"}]
             main = [item for item in fields if item.dest in guide.FIGURE_MAIN_OPTIONS]
             main.sort(key=lambda item: list(guide.FIGURE_MAIN_OPTIONS).index(item.dest))
             values: dict[str, Any] = {}
@@ -769,13 +795,17 @@ def page_figures() -> None:
                 label, help_text = guide.FIGURE_MAIN_OPTIONS[item.dest]
                 with columns[index % 3]:
                     values[item.dest] = _field_widget(item, f"{key}.{item.dest}", cfg, label=label, help_text=help_text)
+            basemap = is_map and st.checkbox("Draw the satellite basemap (Esri World Imagery)", value=True, key=f"{key}.basemap", help="Map tiles are downloaded the first time an area is drawn, then reused from a local cache.")
             if st.toggle("More settings", key=f"{key}.more"):
                 columns = st.columns(2)
                 for index, item in enumerate(spec_field for spec_field in fields if spec_field.dest not in guide.FIGURE_MAIN_OPTIONS):
                     with columns[index % 2]:
                         values[item.dest] = _field_widget(item, f"{key}.{item.dest}", cfg)
             try:
-                argv = build_argv(path, fields, values) + guide.project_args(_config_path(), _scenario() or None)
+                argv = build_argv(path, fields, values)
+                if is_map:
+                    argv += list(guide.BASEMAP_ARGS) if basemap else ["--no-basemap"]
+                argv += guide.project_args(_config_path(), _scenario() or None)
             except ValueError as exc:
                 st.info(str(exc))
                 argv = None
@@ -795,9 +825,10 @@ def page_figures() -> None:
             if job is not None:
                 with st.expander(f"Log of the last run · {job.status}", expanded=job.status in ("running", "failed")):
                     st.code(store.log(job.job_id, tail_lines=60) or "(no output yet)", language="text")
-            shown = Path(values["figure_output"]).expanduser() if values.get("figure_output") else output.path
-            if shown is not None and shown.is_file():
-                st.image(str(shown), caption=str(shown))
+            shown = [Path(values["figure_output"]).expanduser() if values.get("figure_output") else output.path]
+            if job is not None and job.status == "succeeded":
+                shown = _figures_from_log(store.log(job.job_id, tail_lines=None)) + shown
+            _show_figures(list(dict.fromkeys(item for item in shown if item is not None and item.is_file())))
         return running
 
     _auto_refresh(body, getattr(_latest_jobs(store).get(task_key), "status", None) == "running")

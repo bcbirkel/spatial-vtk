@@ -206,6 +206,13 @@ STATION_BIAS = FileRef("Average residual at each station", "output:table:station
 CORRIDORS = FileRef("Corridor table", "output:table:corridors")
 
 COMMON_METRICS = ("PGA", "PGV", "PGD", "PSA", "FAS")
+RESIDUAL_TRANSFORMS = ("log2_residual", "ln_residual", "residual")
+SCORE_TRANSFORMS = ("anderson_2004_gof", "olsen_mayhew_gof")
+# Choice lists that always have a value: no "(use my config)" entry.
+REQUIRED_CHOICES = ("bounds", "residuals", "scores")
+# Every map is drawn on the Esri World Imagery basemap unless a person turns it off.
+BASEMAP_SOURCE = "Esri.WorldImagery"
+BASEMAP_ARGS = ("--basemap", "true", "--basemap-source", BASEMAP_SOURCE)
 
 BOUNDS = Option("--bounds", "Map area", "Which named map window from your config to draw.", kind="choice", choices_from="bounds")
 
@@ -274,7 +281,7 @@ STEPS: tuple[Step, ...] = (
                 "Check the map of stations and events",
                 "Draws your stations and earthquakes on a map. Look at it before going further: it is the quickest way "
                 "to catch swapped latitude/longitude or a missing network.",
-                (Command(("visualize", "context", "station-event-context")),),
+                (Command(("visualize", "context", "station-event-context"), args=BASEMAP_ARGS),),
                 reads=(STATIONS, EVENTS),
                 creates=(_figure("station_event_context"),),
                 options=(BOUNDS,),
@@ -444,8 +451,8 @@ STEPS: tuple[Step, ...] = (
                     FileRef("Dashboard summaries", "output:dashboard:dashboard_summaries"),
                 ),
                 options=(
-                    Option("--residual-column", "Residual to report", "The column used as 'the residual' everywhere downstream.", kind="text", default="log2_residual"),
-                    Option("--score-column", "Goodness-of-fit score to report", "The column used as 'the score' everywhere downstream.", kind="text", default="anderson_2004_gof"),
+                    Option("--residual-column", "Residual to report", "The residual used everywhere downstream. The list shows the residuals your config calculates (metrics → transforms).", kind="choice", default="log2_residual", choices_from="residuals"),
+                    Option("--score-column", "Goodness-of-fit score to report", "The score used everywhere downstream. The list shows the scores your config calculates (metrics → transforms).", kind="choice", default="anderson_2004_gof", choices_from="scores"),
                 ),
             ),
             Task(
@@ -510,7 +517,7 @@ STEPS: tuple[Step, ...] = (
                 "station_bias_map",
                 "Map the station bias",
                 "Colours each station by its average residual. Coherent patches of one colour are where the velocity model is systematically off.",
-                (Command(("map", "spatial", "station-bias"), args=("--value-col", "mean_centered")),),
+                (Command(("map", "spatial", "station-bias"), args=("--value-col", "mean_centered", *BASEMAP_ARGS)),),
                 reads=(STATION_BIAS,),
                 creates=(_figure("station_residual_map"),),
                 options=(BOUNDS,),
@@ -550,7 +557,7 @@ STEPS: tuple[Step, ...] = (
                 "corridor_map",
                 "Map the corridors",
                 "Draws the corridors with their stations and events so you can check they sit where you intended.",
-                (Command(("map", "spatial", "corridor")),),
+                (Command(("map", "spatial", "corridor"), args=BASEMAP_ARGS),),
                 reads=(CORRIDORS,),
                 creates=(_figure("corridor_map"),),
                 options=(BOUNDS,),
@@ -815,6 +822,12 @@ def project_choices(name: str, cfg: Any) -> list[str]:
             return [str(item) for item in (metrics.get("models") or [])]
         if name == "components":
             return [str(item) for item in (metrics.get("components") or ["Z", "R", "T"])]
+        if name in ("residuals", "scores"):
+            known = RESIDUAL_TRANSFORMS if name == "residuals" else SCORE_TRANSFORMS
+            transforms = metrics.get("transforms") or []
+            transforms = [transforms] if isinstance(transforms, str) else [str(item) for item in transforms]
+            configured = [item for item in transforms if item in known]
+            return configured or list(known)
         if name == "metrics":
             chosen = metrics.get("metrics") or (cfg.section("spatial") or {}).get("metric") or []
             chosen = [chosen] if isinstance(chosen, str) else list(chosen)
@@ -823,6 +836,10 @@ def project_choices(name: str, cfg: Any) -> list[str]:
         pass
     if name == "metrics":
         return list(COMMON_METRICS)
+    if name == "residuals":
+        return list(RESIDUAL_TRANSFORMS)
+    if name == "scores":
+        return list(SCORE_TRANSFORMS)
     return []
 
 
@@ -840,9 +857,10 @@ def default_option_values(task: Task, cfg: Any) -> dict[str, Any]:
     values: dict[str, Any] = {}
     for option in task.options:
         value = option.default
-        if value is None and option.kind == "choice" and option.choices_from == "bounds":
+        if option.kind == "choice" and option.choices_from in REQUIRED_CHOICES:
             choices = option_choices(option, cfg)
-            value = choices[0] if choices else None
+            if choices and (value is None or str(value) not in choices):
+                value = choices[0]
         values[option.key] = value
     return values
 
@@ -918,6 +936,8 @@ def project_args(config_path: str | Path, run_scenario: str | None) -> list[str]
 
 
 __all__ = [
+    "BASEMAP_ARGS",
+    "BASEMAP_SOURCE",
     "Command",
     "FIGURE_FAMILIES",
     "FIGURE_MAIN_OPTIONS",

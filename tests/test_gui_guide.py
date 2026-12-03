@@ -112,6 +112,12 @@ def test_every_output_reference_is_registered(project):
             assert resolved.display, f"{task.key}: {ref.source} did not resolve"
 
 
+def test_guided_maps_ask_for_the_imagery_basemap():
+    for key in ("context_map", "station_bias_map", "corridor_map"):
+        args = guide.TASK_BY_KEY[key].commands[0].args
+        assert args[-4:] == ("--basemap", "true", "--basemap-source", "Esri.WorldImagery"), key
+
+
 def test_figure_families_exist_in_cli(tree):
     for _title, prefix, _what in guide.FIGURE_FAMILIES:
         assert any(path[: len(prefix)] == prefix for path in tree), prefix
@@ -166,6 +172,13 @@ def test_option_arguments(project):
     assert guide.option_args(guide.Option("--bounds", "x"), "  ") == []
     assert guide.project_choices("bounds", cfg) == ["study_area"]
     assert guide.project_choices("models", cfg) == ["model_a"]
+    assert guide.project_choices("residuals", cfg) == ["log2_residual"]
+    assert guide.project_choices("scores", cfg) == ["anderson_2004_gof"]
+    outputs = guide.TASK_BY_KEY["metric_outputs"]
+    assert all(option.kind == "choice" for option in outputs.options)
+    built = guide.build_task_commands(outputs, config_path="c.yaml", run_scenario=None, cfg=cfg)[0]
+    assert built[built.index("--residual-column") + 1] == "log2_residual"
+    assert built[built.index("--score-column") + 1] == "anderson_2004_gof"
     task = guide.TASK_BY_KEY["context_map"]
     argv = guide.build_task_commands(task, config_path="c.yaml", run_scenario=None, cfg=cfg)[0]
     assert argv[:3] == ["visualize", "context", "station-event-context"]
