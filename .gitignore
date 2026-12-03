@@ -36,3 +36,6 @@ inputs/basemaps/
 # Local render exports (animations/PDF atlases) and QGIS project files.
 /output/
 *.qgz
+
+# Guided workbench job logs
+.svtk_gui/

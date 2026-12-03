@@ -179,8 +179,15 @@ def _metric_inventories_from_trace_metadata_frame(
     """Return normalized observed/synthetic inventories from metadata."""
 
     df = metadata.copy()
-    if "source_type" in df.columns and "source" not in df.columns:
-        df = df.rename(columns={"source_type": "source"})
+    if "source_type" in df.columns:
+        # Preprocessing metadata keeps the waveform file in ``source`` and the
+        # observed/synthetic label in ``source_type``; the label wins unless
+        # ``source`` already holds it.
+        source_labels = (
+            df["source"].astype(str).str.strip().str.lower() if "source" in df.columns else None
+        )
+        if source_labels is None or not source_labels.isin(["observed", "synthetic"]).any():
+            df = df.drop(columns=["source"], errors="ignore").rename(columns={"source_type": "source"})
     if "delta" in df.columns and "dt" not in df.columns:
         df = df.rename(columns={"delta": "dt"})
     _require_columns(df, ["source", "event_id", "station", "component"], table_name="trace metadata")

@@ -1,6 +1,24 @@
 Changelog
 =========
 
+2026-12-02
+----------
+
+- **Guided workbench** *(Added)*
+
+  - ``svtk gui`` opens a step-by-step browser workbench: project setup, data
+    preparation, quality control, metrics, spatial statistics, regions and
+    corridors, maps and figures, and dashboards. Each task explains what it
+    does, shows the full paths of the files it reads and creates, and runs the
+    matching ``svtk`` command as a background job. See :doc:`workbench`.
+
+- **Metric inventories from preprocessing metadata** *(Fixed)*
+
+  - ``svtk metrics inventories`` now reads the observed/synthetic label from
+    ``source_type`` when ``source`` holds a waveform path, as it does in the
+    trace metadata written by ``svtk io preprocess-waveforms``. Previously the
+    command failed with "waveform inventory is missing required fields".
+
 2026-11-14
 ----------
 
