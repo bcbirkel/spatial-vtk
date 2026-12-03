@@ -20,10 +20,15 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import Point, shape
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import repo_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import repo_path
 
-DEFAULT_METRICS_LONG = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/tables/metrics_long.parquet")
-DEFAULT_GEOJSON = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/geospatial/regions_updated.geojson")
-DEFAULT_OUTPUT_DIR = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/figures/user_requested_region_type_boxplots")
+
+DEFAULT_METRICS_LONG = repo_path("runs/outputs/tables/metrics_long.parquet")
+DEFAULT_GEOJSON = repo_path("runs/inputs/geospatial/regions_updated.geojson")
+DEFAULT_OUTPUT_DIR = repo_path("runs/outputs/figures/user_requested_region_type_boxplots")
 DEFAULT_MODEL = "cvmsi_20260506_material_0p6x1p2_asdf"
 PASSBANDS = ("1-2 sec", "2-3 sec", "3-5 sec")
 PAIR_VALUE_METRICS = {"original_cc", "delay_corrected_cc"}

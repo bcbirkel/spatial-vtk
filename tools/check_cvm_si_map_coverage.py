@@ -9,9 +9,14 @@ from pathlib import Path
 import pandas as pd
 from shapely.geometry import Point, shape
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import repo_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import repo_path
 
-METRICS = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/tables/metrics_long.parquet")
-GEOJSON = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/geospatial/regions_no_offshore.geojson")
+
+METRICS = repo_path("runs/outputs/tables/metrics_long.parquet")
+GEOJSON = repo_path("runs/inputs/geospatial/regions_no_offshore.geojson")
 MODEL = "cvmsi_20260506_material_0p6x1p2_asdf"
 TARGET_METRICS = ("arias_duration", "PGA")
 PASSBANDS = ("1-2 sec", "2-3 sec", "3-5 sec")

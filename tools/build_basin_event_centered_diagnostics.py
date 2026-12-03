@@ -14,6 +14,11 @@ from typing import Iterable
 
 import matplotlib
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import repo_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import repo_path
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
@@ -24,11 +29,9 @@ from scipy.stats import mannwhitneyu
 from shapely.geometry import MultiPolygon, Point, Polygon, shape
 
 
-DEFAULT_METRICS = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/tables/metrics_long.parquet")
-DEFAULT_GEOJSON = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/geospatial/regions_updated.geojson")
-DEFAULT_OUTPUT_DIR = Path(
-    "/project2/jvidale_1700/spatial-vtk/runs/outputs/figures/user_requested_basin_event_centered_diagnostics"
-)
+DEFAULT_METRICS = repo_path("runs/outputs/tables/metrics_long.parquet")
+DEFAULT_GEOJSON = repo_path("runs/inputs/geospatial/regions_updated.geojson")
+DEFAULT_OUTPUT_DIR = repo_path("runs/outputs/figures/user_requested_basin_event_centered_diagnostics")
 DEFAULT_MODEL = "cvmsi_20260506_material_0p6x1p2_asdf"
 DEFAULT_TARGET_METRICS = ("arias_duration",)
 REGION_TYPE = "Basin"

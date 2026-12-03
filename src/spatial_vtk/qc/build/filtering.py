@@ -8,7 +8,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from spatial_vtk.qc.summary.rules import INVENTORY_STANDARD_BANDS
+
+
+def _inventory_standard_bands() -> tuple[tuple[str, float, float], ...]:
+    """Return the standard inventory bands without importing NumPy at module load."""
+
+    from spatial_vtk.qc.summary.rules import INVENTORY_STANDARD_BANDS
+
+    return INVENTORY_STANDARD_BANDS
 
 
 @dataclass(frozen=True)
@@ -191,7 +198,7 @@ def relevant_inventory_bands(
     """Resolve which inventory bands are relevant for one requested band."""
 
     requested_label = period_band_label(period_min, period_max)
-    bands = available_bands or [InventoryBandSpec(*band) for band in INVENTORY_STANDARD_BANDS]
+    bands = available_bands or [InventoryBandSpec(*band) for band in _inventory_standard_bands()]
     if requested_label:
         for band in bands:
             if normalize_band_label(band.label) == normalize_band_label(requested_label):
@@ -253,7 +260,7 @@ def trace_has_any_accepted_passband(
 
     if not lookup:
         return True
-    labels = [band.label for band in getattr(lookup, "available_bands", [])] or [label for label, _, _ in INVENTORY_STANDARD_BANDS]
+    labels = [band.label for band in getattr(lookup, "available_bands", [])] or [label for label, _, _ in _inventory_standard_bands()]
     return any(
         _row_is_accepted(
             lookup.get(inventory_lookup_key(observed_variant, event_id, station, component, label))
@@ -340,7 +347,7 @@ def _band_specs_from_fieldnames(fieldnames: list[str] | None) -> list[InventoryB
         if label is not None and parsed is not None:
             specs[normalize_band_label(label)] = InventoryBandSpec(label, parsed[0], parsed[1])
     if not specs:
-        for label, period_min, period_max in INVENTORY_STANDARD_BANDS:
+        for label, period_min, period_max in _inventory_standard_bands():
             specs[normalize_band_label(label)] = InventoryBandSpec(label, float(period_min), float(period_max))
     return sorted(specs.values(), key=lambda item: (item.period_min, item.period_max))
 

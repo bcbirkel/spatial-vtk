@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal, NamedTuple, Sequence
 
 from spatial_vtk.io.artifacts import slugify
 
@@ -719,9 +719,19 @@ class OutputGroup:
         return [
             (str(item[0]), self._resolve_path_reference(item[1]))
             if isinstance(item, tuple) and len(item) == 2
-            else self._resolve_path_reference(item)
+            else self._named_path_reference(item)
             for item in paths
         ]
+
+    def _named_path_reference(self, path):
+        """Resolve a group path name to ``(name, path)`` so readiness keeps the caller's name."""
+
+        if isinstance(path, str):
+            try:
+                return (path, self.paths[self._path_name(path)])
+            except KeyError:
+                pass
+        return path
 
     def _resolve_path_reference(self, path):
         """Resolve one path-name string if it belongs to this group."""
@@ -732,6 +742,17 @@ class OutputGroup:
             except KeyError:
                 pass
         return path
+
+
+class ReadinessItem(NamedTuple):
+    """One named path in an :class:`OutputReadiness` decision.
+
+    Behaves as a ``(name, path)`` tuple, so ``dict(readiness.output_items)``
+    and tuple unpacking keep working, while also exposing ``.name``/``.path``.
+    """
+
+    name: str
+    path: Path | None
 
 
 @dataclass(frozen=True)
@@ -825,6 +846,7 @@ OUTPUT_GROUPS: dict[str, tuple[OutputArtifact, ...]] = {
         OutputArtifact("prepared_events_path", "prepared_events"),
         OutputArtifact("event_station_path", "event_station_records"),
         OutputArtifact("record_coverage_path", "record_coverage"),
+        OutputArtifact("record_coverage_figure_path", "record_coverage", kind="figure", required=False),
     ),
     "step_02_qc": (
         OutputArtifact("event_station_path", "event_station_records"),
@@ -1531,9 +1553,9 @@ def output_readiness(
     output_paths = tuple(output_items.values())
     input_paths = tuple(path for path in input_items.values() if path is not None)
     source_paths = tuple(path for path in source_items.values() if path is not None)
-    named_outputs = tuple(output_items.items())
-    named_inputs = tuple(input_items.items())
-    named_sources = tuple(source_items.items())
+    named_outputs = tuple(ReadinessItem(name, path) for name, path in output_items.items())
+    named_inputs = tuple(ReadinessItem(name, path) for name, path in input_items.items())
+    named_sources = tuple(ReadinessItem(name, path) for name, path in source_items.items())
 
     unconfigured_inputs = tuple(name for name, path in input_items.items() if path is None)
     missing_inputs = tuple(path for path in input_paths if not path.exists())

@@ -208,13 +208,14 @@ metrics:
     assert load_config()["project"]["name"] == "example"
 
 
-def test_public_dashboard_and_sidecar_helpers_import_without_streamlit():
+def test_public_dashboard_and_sidecar_helpers_import_without_streamlit(monkeypatch):
     """Pure dashboard and sidecar helpers should be usable without app imports."""
 
     import sys
 
-    sys.modules.pop("spatial_vtk.visualize.dashboard.streamlit_metrics", None)
-    sys.modules.pop("spatial_vtk.visualize.dashboard.streamlit_qc", None)
+    # Restore the original modules afterwards so later tests share one copy.
+    monkeypatch.delitem(sys.modules, "spatial_vtk.visualize.dashboard.streamlit_metrics", raising=False)
+    monkeypatch.delitem(sys.modules, "spatial_vtk.visualize.dashboard.streamlit_qc", raising=False)
 
     import spatial_vtk.visualize.dashboard as dashboard_helpers
     import spatial_vtk.visualize as visualize_helpers
@@ -1798,6 +1799,7 @@ outputs:
                 "event_id": None,
                 "component": "Z",
                 "passband": None,
+                "fallback_to_available": False,
                 "plot_options": None,
             },
         }
@@ -1814,6 +1816,7 @@ outputs:
         *,
         output_prefix,
         geojson_path=None,
+        cfg=None,
         annotate_if_missing=False,
         overwrite=False,
     ):
@@ -1823,6 +1826,7 @@ outputs:
                 "settings": settings,
                 "output_prefix": output_prefix,
                 "geojson_path": geojson_path,
+                "cfg": cfg,
                 "annotate_if_missing": annotate_if_missing,
                 "overwrite": overwrite,
             }
@@ -1846,6 +1850,7 @@ outputs:
             "settings": region_settings,
             "output_prefix": "additional_region_boxplot",
             "geojson_path": None,
+            "cfg": plotting_status.cfg,
             "annotate_if_missing": True,
             "overwrite": True,
         }
@@ -1868,8 +1873,8 @@ outputs:
     assert namespace.metrics_dashboard_root == tmp_path / "run_outputs" / "dashboards" / "metrics_dashboard"
     assert namespace.dashboard_summary_root == tmp_path / "run_outputs" / "dashboards" / "dashboard_summaries"
     assert "legacy attribute namespace" in (output_group_namespace.__doc__ or "")
-    assert "New notebooks and workflow code should use :func:`output_group`" in (
-        output_group_namespace.__doc__ or ""
+    assert "New notebooks and workflow code should use :func:`output_group`" in " ".join(
+        (output_group_namespace.__doc__ or "").split()
     )
 
     preprocessed_group = preprocessed_waveform_output_group(config=cfg)
@@ -1954,14 +1959,17 @@ outputs:
         group.bind(names=("missing_path",))
     group_status = group.status_frame()
     assert "metrics_long_path" in set(group_status["name"])
-    metrics_long_status = group_status.loc[group_status["name"].eq("metrics_long_path")].iloc[0]
-    assert metrics_long_status["output_key"] == "metrics_long"
-    assert metrics_long_status["kind"] == "table"
-    assert bool(metrics_long_status["required"]) is True
-    assert metrics_long_status["artifact_label"] == "metrics long table"
-    assert metrics_long_status["readiness"] == "missing"
-    assert metrics_long_status["message"] == "metrics long table is missing."
-    assert "Step 3 metric outputs" in metrics_long_status["suggested_action"]
+    # metrics_long was written above for the Step 6 preview, so check the
+    # missing-artifact labels on metrics_enriched, which is still absent.
+    assert group_status.loc[group_status["name"].eq("metrics_long_path"), "readiness"].iloc[0] == "ready"
+    enriched_status = group_status.loc[group_status["name"].eq("metrics_enriched_path")].iloc[0]
+    assert enriched_status["output_key"] == "metrics_enriched"
+    assert enriched_status["kind"] == "table"
+    assert bool(enriched_status["required"]) is True
+    assert enriched_status["artifact_label"] == "metrics enriched table"
+    assert enriched_status["readiness"] == "missing"
+    assert enriched_status["message"] == "metrics enriched table is missing."
+    assert "Step 3 metric" in enriched_status["suggested_action"]
     group_completion = group.completion()
     assert group_completion["complete"] is False
     assert "metrics_enriched_path" in group_completion["missing"]
@@ -2315,7 +2323,8 @@ outputs:
         {
             "settings": spatial_figure_settings,
             "overwrite": True,
-            "kwargs": {"pca_summary_func": "custom-pca"},
+            # The result object forwards its own config to the suite writer.
+            "kwargs": {"cfg": spatial_status.cfg, "pca_summary_func": "custom-pca"},
         }
     ]
 
@@ -2636,8 +2645,10 @@ outputs:
     )
     geojson_status = step_outputs.status_frame().set_index("name")
     assert geojson_status.loc["geojson_summaries_path", "artifact_label"] == "geojson region summaries table"
-    assert geojson_status.loc["geojson_summaries_path", "readiness"] == "missing"
-    assert "Step 5 GeoJSON" in geojson_status.loc["geojson_summaries_path", "suggested_action"]
+    # geojson_summaries was written above for the preview; corridors is still absent.
+    assert geojson_status.loc["geojson_summaries_path", "readiness"] == "ready"
+    assert geojson_status.loc["corridors_path", "readiness"] == "missing"
+    assert "Step 5 GeoJSON" in geojson_status.loc["corridors_path", "suggested_action"]
     assert geojson_status.loc["corridor_map_path", "artifact_label"] == "corridor map figure"
     assert "plotting workflow" in geojson_status.loc["corridor_map_path", "suggested_action"]
     ingest_outputs = output_group("step_01_ingest", cfg=cfg)
@@ -2645,12 +2656,13 @@ outputs:
     region_geojson.parent.mkdir(parents=True, exist_ok=True)
 
     def fake_load_ingest_outputs(*, cfg=None):  # noqa: ANN001
-        assert cfg == config_path
+        # Result objects forward their config object; older callers pass a path.
+        assert getattr(cfg, "config_path", cfg) == config_path
         return types.SimpleNamespace(outputs=ingest_outputs)
 
     def fake_load_configured_paths(mapping, *, cfg=None):  # noqa: ANN001
         assert mapping == {"region_geojson": "paths.region_geojson"}
-        assert cfg == config_path
+        assert getattr(cfg, "config_path", cfg) == config_path
         return {"region_geojson": region_geojson}
 
     monkeypatch.setattr("spatial_vtk.io.load_standard_ingest_workflow_outputs", fake_load_ingest_outputs)
@@ -2684,7 +2696,10 @@ outputs:
     step_outputs.metrics_long_path.parent.mkdir(parents=True, exist_ok=True)
     step_outputs.metrics_long_path.write_text("metric\nPGA\n", encoding="utf-8")
     geojson_ready_to_run = geojson_region_summary_readiness_from_config(config_path=config_path)
-    assert geojson_ready_to_run.reason == "missing_outputs"
+    # geojson_summaries exists from the preview setup above and is older than the
+    # metrics_long source just written, so the step reruns as stale.
+    assert geojson_ready_to_run.should_run is True
+    assert geojson_ready_to_run.reason == "stale_sources"
     assert dict(geojson_ready_to_run.output_items)["geojson_summaries_path"] == step_outputs.geojson_summaries_path
 
     corridor_missing = boundary_corridor_readiness_from_config(config_path=config_path)
@@ -2734,11 +2749,15 @@ outputs:
         (ingest_outputs.prepared_stations_path, "station,lat,lon\nSTA,0,0\n"),
         (ingest_outputs.prepared_events_path, "event_id,lat,lon\nE1,0,0\n"),
         (ingest_outputs.event_station_path, "event_id,station\nE1,STA\n"),
-        (metrics_outputs.metrics_long_path, "event_id,station,metric,log2_residual\nE1,STA,PGA,0.1\n"),
         (geojson_outputs.comparison_eligible_path, "event_id,station\nE1,STA\n"),
     ):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    # metrics_long is registered as Parquet; write it in the format its suffix implies.
+    write_table(
+        pd.DataFrame({"event_id": ["E1"], "station": ["STA"], "metric": ["PGA"], "log2_residual": [0.1]}),
+        metrics_outputs.metrics_long_path,
+    )
 
     inputs = load_standard_geojson_plotting_inputs(cfg=cfg)
 
@@ -3076,7 +3095,7 @@ outputs:
     assert run_calls[1]["kwargs"]["kwargs"]["verbose"] is False
     assert run_calls[2]["kwargs"]["kwargs"] == {
         "config_path": str(cfg.config_path),
-        "run_scenario": cfg.run_scenario,
+        "run_scenario": context.run_scenario,  # cfg has none; the context scenario carries through
         "component": "Z",
     }
     clear_active_config()
@@ -3162,7 +3181,7 @@ outputs:
     assert [name for name, _ in readiness_calls] == ["inventory", "overlap", "summary"]
     for _, kwargs in readiness_calls:
         assert kwargs["config_path"] == cfg.config_path
-        assert kwargs["run_scenario"] == cfg.run_scenario
+        assert kwargs["run_scenario"] == context.run_scenario  # cfg has none; falls back to context
         assert kwargs["overwrite"] is True
     assert len(run_calls) == 3
     assert [call["readiness"] for call in run_calls] == [
@@ -3274,6 +3293,10 @@ outputs:
   root: run_outputs
   tables: run_outputs/tables
   figures: run_outputs/figures
+spatial:
+  metrics_table: paths.metric_figure_snapshot
+  station_metadata_table: paths.site_metadata
+  metric: [PGA, FAS]
 """,
         encoding="utf-8",
     )
@@ -3996,12 +4019,14 @@ outputs:
     assert preparation_frame.loc[0, "resolved_path"] == ""
     assert preparation_frame.loc[0, "path"] == ""
     assert preparation_frame.loc[0, "exists"] == ""
-    assert bool(preparation_frame.loc[0, "should_run"]) is True
+    # No metrics_long input exists here, so readiness reports missing inputs.
+    assert bool(preparation_frame.loc[0, "should_run"]) is False
+    assert preparation_frame.loc[0, "readiness_reason"] == "missing_inputs"
     assert "Slurm-aware dashboard preparation cell" in preparation_frame.loc[0, "message"]
     displayed_frames: list[pd.DataFrame] = []
     display_frames = display_dashboard_preparation_result(result, display=displayed_frames.append)
     assert "preparation" in display_frames
-    assert displayed_frames[0].loc[0, "status"] == "skipped"
+    assert displayed_frames[0].loc[0, "Status"] == "skipped"  # display-labelled frame
 
     calls: list[dict[str, object]] = []
 
@@ -4158,13 +4183,14 @@ outputs:
 
     assert list(frames) == ["preparation", "readiness", "status", "written", "summary_contracts"]
     assert len(displayed) == 5
-    assert frames["preparation"].loc[0, "status"] == "skipped"
-    assert "Slurm-aware dashboard preparation cell" in frames["preparation"].loc[0, "message"]
+    # Displayed frames carry user-facing column labels from ``display_table``.
+    assert frames["preparation"].loc[0, "Status"] == "skipped"
+    assert "Slurm-aware dashboard preparation cell" in frames["preparation"].loc[0, "Message"]
     assert not frames["readiness"].empty
     assert not frames["status"].empty
-    assert "value_families" in frames["readiness"].columns
-    assert "nonempty_value_families" in frames["readiness"].columns
-    assert "value_families" in frames["status"].columns
+    assert "Value Families" in frames["readiness"].columns
+    assert "Nonempty Value Families" in frames["readiness"].columns
+    assert "Value Families" in frames["status"].columns
     assert frames["written"].empty
     assert not frames["summary_contracts"].empty
 
@@ -4522,6 +4548,8 @@ def test_notebook_step_result_reports_reuse_and_named_values(tmp_path):
 def test_display_notebook_step_result_returns_labeled_display_frames(tmp_path):
     """Notebook step result display should avoid raw dict and Slurm repr output."""
 
+    # The output already exists, so readiness reports it current and the step is reused.
+    (tmp_path / "summary.csv").write_text("region,count\nA,1\n", encoding="utf-8")
     readiness = output_readiness({"summary": tmp_path / "summary.csv"})
     skipped = notebook_step_result(readiness, summary_path=tmp_path / "summary.csv")
     skipped_frame = notebook_step_result_frame(skipped, label="GeoJSON summaries")

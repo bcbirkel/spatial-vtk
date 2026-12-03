@@ -19,6 +19,11 @@ from typing import Iterable, Sequence
 
 import matplotlib
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import repo_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import repo_path
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
@@ -37,9 +42,9 @@ except Exception:  # pragma: no cover - optional plotting dependency path
     add_contextily_basemap = None
 
 
-DEFAULT_METRICS = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/tables/metrics_final_enriched.parquet")
-DEFAULT_REGIONS = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/geospatial/regions_updated.geojson")
-DEFAULT_OUTPUT_DIR = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/analysis/cvmsi_region_path_period_dependence")
+DEFAULT_METRICS = repo_path("runs/outputs/tables/metrics_final_enriched.parquet")
+DEFAULT_REGIONS = repo_path("runs/inputs/geospatial/regions_updated.geojson")
+DEFAULT_OUTPUT_DIR = repo_path("runs/outputs/analysis/cvmsi_region_path_period_dependence")
 DEFAULT_MODEL = "cvmsi_20260506_material_0p6x1p2_asdf"
 METRICS = ("PGA", "arias_duration")
 BANDS = ("1-2 sec", "2-3 sec", "3-5 sec")

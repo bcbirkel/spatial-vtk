@@ -743,11 +743,26 @@ def _is_task_markdown_heading(first_line: str) -> bool:
     return first_line.startswith("##")
 
 
+def _python_source_without_ipython_lines(source: str) -> str:
+    """Blank IPython shell/magic lines so AST checks still see the Python code.
+
+    A single ``!cmd`` or ``%magic`` line makes a cell invalid Python; without
+    this, AST-based contract checks would silently skip the whole cell.
+    Lines are blanked rather than removed so reported line numbers stay stable.
+    """
+
+    lines = []
+    for line in source.splitlines():
+        stripped = line.lstrip()
+        lines.append("" if stripped.startswith(("!", "%")) else line)
+    return "\n".join(lines)
+
+
 def _notebook_local_definition_violations(source: str, cell_label: str) -> list[str]:
     """Return notebook-local function/class definitions that should live in the package."""
 
     try:
-        tree = ast.parse(source)
+        tree = ast.parse(_python_source_without_ipython_lines(source))
     except SyntaxError:
         return []
 
@@ -768,7 +783,7 @@ def _notebook_package_callable_violations(source: str, cell_label: str) -> list[
     """Return notebook calls that use compatibility import-path strings."""
 
     try:
-        tree = ast.parse(source)
+        tree = ast.parse(_python_source_without_ipython_lines(source))
     except SyntaxError:
         return []
 
@@ -796,7 +811,7 @@ def _notebook_parent_path_violations(source: str, cell_label: str) -> list[str]:
     """Return brittle ``Path("..")`` style source-checkout bootstrap paths."""
 
     try:
-        tree = ast.parse(source)
+        tree = ast.parse(_python_source_without_ipython_lines(source))
     except SyntaxError:
         return []
 

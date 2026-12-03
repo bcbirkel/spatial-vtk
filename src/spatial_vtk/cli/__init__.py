@@ -824,6 +824,7 @@ def _add_qc_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentPar
         "--qc-trace-summary-output",
         "--trace-output",
         dest="trace_output",
+        metavar="PATH",
         default=None,
         help=(
             "Output QC trace-summary table path. Defaults to configured output table "
@@ -834,6 +835,7 @@ def _add_qc_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentPar
         "--qc-inventory-output",
         "--inventory-output",
         dest="inventory_output",
+        metavar="PATH",
         default=None,
         help=(
             "Output metric QC inventory path. Defaults to configured output table "
@@ -844,6 +846,7 @@ def _add_qc_commands(subparsers: argparse._SubParsersAction[argparse.ArgumentPar
         "--qc-overlap-inventory-output",
         "--overlap-inventory-output",
         dest="overlap_inventory_output",
+        metavar="PATH",
         default=None,
         help=(
             "Output observed/synthetic-overlap metric QC inventory path. Defaults to configured output table "
@@ -3104,7 +3107,7 @@ def _cmd_spatial_status(args: argparse.Namespace) -> int:
     print(f"Spatial outputs current: {payload['spatial_outputs_current']}")
     print(f"Spatial summaries run recommended: {readiness.should_run}")
     print(f"Reason: {readiness.reason}")
-    print(f"Message: {readiness.message}")
+    print(f"Message: {_spatial_cli_readable_message(readiness.message, group='step_04_spatial')}")
     if status.empty:
         print("No configured spatial paths were resolved.")
     else:
@@ -3177,6 +3180,28 @@ def _spatial_cli_readiness_columns(status: Any, *, group: str, reason: str = "")
             "resolved_path",
         ],
     )
+
+
+def _spatial_cli_readable_message(message: str, *, group: str) -> str:
+    """Replace ``<artifact>_path=`` tokens with readable labels for human CLI output.
+
+    JSON output keeps the raw readiness message; terminal output names artifacts
+    the same way the readiness summary table does.
+    """
+
+    try:
+        from spatial_vtk.io import output_group_artifacts
+
+        artifacts = output_group_artifacts(group)
+    except Exception:
+        return message
+    text = str(message)
+    for artifact in sorted(artifacts, key=lambda item: len(item.name), reverse=True):
+        token = f"{artifact.name}="
+        if token in text:
+            label = _spatial_artifact_label(artifact.name, output_key=artifact.key, kind=artifact.kind)
+            text = text.replace(token, f"{label} at ")
+    return text
 
 
 def _spatial_artifact_label(name: str, *, output_key: str = "", kind: str = "", role: str = "") -> str:

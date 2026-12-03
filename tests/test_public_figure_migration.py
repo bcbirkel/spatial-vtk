@@ -1202,15 +1202,19 @@ def test_metric_maps_include_metric_value_titles_and_reserved_colorbar_space(tmp
 
     model_title = model_map._suptitle.get_text()
     period_title = period_map._suptitle.get_text()
-    assert "PGA, PSA" in model_title or "Log2" in model_title
+    # Titles use display names such as "Peak acceleration (PGA)".
+    assert "(PGA)" in model_title and "(PSA)" in model_title
     assert "log2(observed / synthetic)" in model_title
     assert "PSA" in period_title
     assert "PSA oscillator periods" in period_title
 
-    model_colorbar_ax = model_map.axes[-1]
-    period_colorbar_ax = period_map.axes[-1]
-    assert model_colorbar_ax.get_position().y1 <= 0.70
-    assert period_colorbar_ax.get_position().y1 <= 0.80
+    # The colorbar must stay clear of the suptitle.
+    for figure in (model_map, period_map):
+        figure.canvas.draw()
+        renderer = figure.canvas.get_renderer()
+        title_bottom = figure._suptitle.get_window_extent(renderer).transformed(figure.transFigure.inverted()).y0
+        colorbar_top = figure.axes[-1].get_position().y1
+        assert colorbar_top < title_bottom
 
 
 def test_spatial_metric_maps_write_optional_row_sidecars(tmp_path: Path) -> None:

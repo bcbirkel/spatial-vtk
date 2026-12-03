@@ -172,6 +172,7 @@ Public workflow helpers exposed by ``spatial_vtk.metrics``:
    * - ``metric_workflow_output_input_columns``
      - Return the long metric-row column projection used by downstream output
        writers before enrichment and dashboard/path summary generation.
+
 ``PSA`` and ``FAS`` are broadband spectral metrics in the file-based workflow.
 Task planning separates them from passband-dependent metrics, writes blank
 ``passband`` values for spectral tasks, and stores oscillator-period outputs in
@@ -299,9 +300,7 @@ factories used by the large-run figure suite:
    period-aware variant and preserve the same source-row sidecar contract for
    each oscillator-period panel.
 
-``metric_item``, ``station_summary_for_metric``,
-``station_summary_preview_for_metric``, and
-``write_station_metric_map_for_metric``
+``metric_item``, ``station_summary_for_metric``, ``station_summary_preview_for_metric``, and ``write_station_metric_map_for_metric``
    Select one named metric by key, display label, or alias, then build the
    station summary and focused station map with the same source-row sidecar
    contract used by the full large-run figure suite. Use these helpers for
@@ -381,7 +380,7 @@ factories used by the large-run figure suite:
 ``metric_selection_status_frame``
    Return one row per target metric showing raw matched rows, selected rows,
    ``status``, ``status_reason``, and skip guidance after the figure filters
-   have been applied. This replaces ad hoc skip prints in large-run notebooks;
+   have been applied. This replaces one-off skip prints in large-run notebooks;
    legacy passband-scoped PSA rows are reported as
    ``status_reason="no_broadband_spectral_rows"``.
 
@@ -396,12 +395,7 @@ factories used by the large-run figure suite:
    waveform-preview pair count. Use this instead of constructing summary
    dataframes in notebook cells.
 
-``write_residuals_vs_distance_plots``, ``write_residuals_vs_depth_plots``,
-``write_vs30_scatter_plots``, ``write_station_metric_maps``,
-``write_residual_grid_maps``, ``write_metric_by_model_maps``,
-``write_event_residual_maps``, ``write_log2_residual_distribution_plots``,
-``write_psa_period_curve_plots``, and
-``write_standard_metric_diagnostic_plots``
+``write_residuals_vs_distance_plots``, ``write_residuals_vs_depth_plots``, ``write_vs30_scatter_plots``, ``write_station_metric_maps``, ``write_residual_grid_maps``, ``write_metric_by_model_maps``, ``write_event_residual_maps``, ``write_log2_residual_distribution_plots``, ``write_psa_period_curve_plots``, and ``write_standard_metric_diagnostic_plots``
    Render the standard large-run metric figure families from one context. These
    methods keep target-metric iteration, PSA period sheets, robust axis
    settings, station aggregation, and raw source-row sidecars in package code

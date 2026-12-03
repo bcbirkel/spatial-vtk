@@ -425,7 +425,7 @@ svtk metrics outputs
    * - ``--dashboard-partitioned``, ``--no-dashboard-partitioned``
      - No
      - Default: ``True``
-     - Partition dashboard metric rows by model, passband, and metric. Enabled by default for large-run dashboard reads; use --no-dashboard-partitioned to write one direct metrics_long dashboard table. (default: True)
+     - Partition dashboard metric rows by model, passband, and metric. Enabled by default for large-run dashboard reads; use --no-dashboard-partitioned to write one direct metrics_long dashboard table.
 
 .. _cli-svtk-metrics-plan:
 
@@ -443,6 +443,8 @@ svtk metrics plan
                          [--component COMPONENTS] [--passband PASSBANDS]
                          [--model MODELS] [--transform TRANSFORMS]
                          [--output-mode OUTPUT_MODE]
+                         [--delay-method DELAY_METHOD]
+                         [--arrival-pick-catalog PATH]
                          [--require-source-overlap]
                          [--source-overlap-scope {event,event_station}]
                          [--metric-plan-output PATH] [--manifest]
@@ -508,6 +510,14 @@ svtk metrics plan
      - No
      -
      - Metric output mode override.
+   * - ``--delay-method``
+     - No
+     -
+     - Traveltime delay method override: phasenet_cycle, bounded, or legacy.
+   * - ``--arrival-pick-catalog``
+     - No
+     -
+     - Filesystem path. Optional observed/synthetic P-pick catalog used by PhaseNet-cycle delay metrics.
    * - ``--require-source-overlap``
      - No
      - Flag

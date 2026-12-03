@@ -449,7 +449,8 @@ def summarize_metric_tasks(
         },
         {
             "Estimate": "Spectral periods",
-            "Value": _summary_unique_values_text(task_summary["spectral_periods_s"]),
+            # No spectral tasks means there are no periods, not that they are unknown.
+            "Value": _summary_unique_values_text(task_summary["spectral_periods_s"], empty_text="none"),
             "Notes": "Oscillator periods requested by broadband spectral tasks such as PSA and FAS.",
         },
         {
@@ -1192,11 +1193,11 @@ def _summary_unique_count_text(values: set[str]) -> str:
     return f"{len(values):,}"
 
 
-def _summary_unique_values_text(values: set[str], *, max_values: int = 6) -> str:
+def _summary_unique_values_text(values: set[str], *, max_values: int = 6, empty_text: str = "not available") -> str:
     """Return compact unique values for summary values."""
 
     if not values:
-        return "not available"
+        return empty_text
     ordered = sorted(values)
     if len(ordered) <= max_values:
         return ", ".join(ordered)

@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 import importlib
 import json
 import os
+import math
 from pathlib import Path
 import shlex
 from time import perf_counter
@@ -126,7 +127,7 @@ class NotebookRunContext:
         path_mask = frame["artifact_role"].isin({"project_root", "config_file", "output_directory"})
         for index, row in frame.loc[path_mask].iterrows():
             value = row["value"]
-            if value in (None, ""):
+            if _is_blank_status_value(value):
                 continue
             path = Path(value).expanduser()
             frame.at[index, "value"] = str(path)
@@ -162,18 +163,32 @@ def _notebook_context_role_and_label(name: str) -> tuple[str, str]:
     return mapping.get(name, ("notebook_run_context", name.replace("_", " ")))
 
 
+def _is_blank_status_value(value: object) -> bool:
+    """Return whether a status-frame cell means "unset".
+
+    pandas 3 stores ``None`` in mixed object columns as ``NaN``, so blank
+    checks must treat missing scalars the same as ``None`` and ``""``.
+    """
+
+    if value is None or (isinstance(value, str) and value == ""):
+        return True
+    if isinstance(value, float) and math.isnan(value):
+        return True
+    return type(value).__name__ in {"NAType", "NaTType"}
+
+
 def _notebook_context_status(name: str, value: object) -> str:
     """Return one compact status code for a run-context field."""
 
     if name in {"repo_root", "config_path", "outputs_root", "tables_dir", "figures_dir", "dashboards_dir", "slurm_dir", "logs_dir"}:
-        if value in (None, ""):
+        if _is_blank_status_value(value):
             return "missing"
         return "ready" if Path(value).expanduser().exists() else "missing"
     if name == "run_scenario":
-        return "active" if value not in (None, "") else "not_configured"
+        return "not_configured" if _is_blank_status_value(value) else "active"
     if isinstance(value, bool):
         return "enabled" if value else "disabled"
-    if value in (None, ""):
+    if _is_blank_status_value(value):
         return "not_configured"
     return "ok"
 

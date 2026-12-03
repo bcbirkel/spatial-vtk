@@ -398,7 +398,8 @@ class MetricFigureContext:
                 ]
             )
             for _, spectral_row in spectral_status.iterrows():
-                metric_key = slug(str(spectral_row["metric"]))
+                # Status keys are lowercase snake_case like the rest of this frame.
+                metric_key = re.sub(r"[^a-z0-9]+", "_", str(spectral_row["metric"]).lower()).strip("_") or "unknown"
                 rows.extend(
                     [
                         (f"{metric_key}_metric_rows", int(spectral_row["row_count"])),
@@ -2278,6 +2279,17 @@ class MetricFigureContext:
             metadata["aggregation_input_row_count"] = aggregation_attrs.get("svtk_aggregation_input_row_count")
             metadata["aggregation_finite_row_count"] = aggregation_attrs.get("svtk_aggregation_finite_row_count")
             metadata["aggregation_dropped_nonfinite_row_count"] = aggregation_attrs.get("svtk_aggregation_dropped_nonfinite_row_count")
+            for count_name in (
+                "collapsed_columns",
+                "collapsed_unique_counts",
+                "input_station_count",
+                "finite_station_count",
+                "input_event_count",
+                "finite_event_count",
+            ):
+                attr_name = f"svtk_aggregation_{count_name}"
+                if attr_name in aggregation_attrs:
+                    metadata[f"aggregation_{count_name}"] = aggregation_attrs[attr_name]
             metadata["aggregation_audit"] = (
                 "Main sidecar rows are the station-level values handed to the plotting function; "
                 "source sidecar rows are the metric rows aggregated into those station values."

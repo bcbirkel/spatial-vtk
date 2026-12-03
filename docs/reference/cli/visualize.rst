@@ -153,6 +153,7 @@ Plot observed/synthetic availability.
                                                      [--sidecar-rows SIDECAR_ROWS]
                                                      [--sidecar-dir DIR]
                                                      [--bounds BOUNDS]
+                                                     [--basemap BASEMAP]
                                                      [--no-basemap]
                                                      [--basemap-source BASEMAP_SOURCE]
 
@@ -338,6 +339,10 @@ Plot observed/synthetic availability.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -395,6 +400,7 @@ Plot QC drop-cause diagnostics.
                                                 [--sidecar-rows SIDECAR_ROWS]
                                                 [--sidecar-dir DIR]
                                                 [--bounds BOUNDS]
+                                                [--basemap BASEMAP]
                                                 [--no-basemap]
                                                 [--basemap-source BASEMAP_SOURCE]
 
@@ -580,6 +586,10 @@ Plot QC drop-cause diagnostics.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -637,6 +647,7 @@ Plot retained comparison-pair percentages by station and event.
                                                  [--sidecar-rows SIDECAR_ROWS]
                                                  [--sidecar-dir DIR]
                                                  [--bounds BOUNDS]
+                                                 [--basemap BASEMAP]
                                                  [--no-basemap]
                                                  [--basemap-source BASEMAP_SOURCE]
 
@@ -822,6 +833,10 @@ Plot retained comparison-pair percentages by station and event.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -918,6 +933,7 @@ Map retained station/event records after QC.
                                                    [--sidecar-rows SIDECAR_ROWS]
                                                    [--sidecar-dir DIR]
                                                    [--bounds BOUNDS]
+                                                   [--basemap BASEMAP]
                                                    [--no-basemap]
                                                    [--basemap-source BASEMAP_SOURCE]
 
@@ -1103,6 +1119,10 @@ Map retained station/event records after QC.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -1154,7 +1174,8 @@ Plot QC retention summary.
                                            [--title TITLE] [--write-sidecar]
                                            [--sidecar-rows SIDECAR_ROWS]
                                            [--sidecar-dir DIR]
-                                           [--bounds BOUNDS] [--no-basemap]
+                                           [--bounds BOUNDS]
+                                           [--basemap BASEMAP] [--no-basemap]
                                            [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -1339,6 +1360,10 @@ Plot QC retention summary.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -1396,6 +1421,7 @@ Plot sample QC traces.
                                                  [--sidecar-rows SIDECAR_ROWS]
                                                  [--sidecar-dir DIR]
                                                  [--bounds BOUNDS]
+                                                 [--basemap BASEMAP]
                                                  [--no-basemap]
                                                  [--basemap-source BASEMAP_SOURCE]
 
@@ -1581,6 +1607,10 @@ Plot sample QC traces.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -1643,7 +1673,8 @@ Plot distance/amplitude diagnostics.
        [--scale SCALE] [--time-limit-s TIME_LIMIT_S]
        [--max-records MAX_RECORDS] [--max-traces MAX_TRACES] [--title TITLE]
        [--write-sidecar] [--sidecar-rows SIDECAR_ROWS] [--sidecar-dir DIR]
-       [--bounds BOUNDS] [--no-basemap] [--basemap-source BASEMAP_SOURCE]
+       [--bounds BOUNDS] [--basemap BASEMAP] [--no-basemap]
+       [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
 
@@ -1827,6 +1858,10 @@ Plot distance/amplitude diagnostics.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -1880,7 +1915,9 @@ Plot event record coverage.
                                              [--title TITLE] [--write-sidecar]
                                              [--sidecar-rows SIDECAR_ROWS]
                                              [--sidecar-dir DIR]
-                                             [--bounds BOUNDS] [--no-basemap]
+                                             [--bounds BOUNDS]
+                                             [--basemap BASEMAP]
+                                             [--no-basemap]
                                              [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -2065,6 +2102,10 @@ Plot event record coverage.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -2122,6 +2163,7 @@ Map events by magnitude.
                                                   [--sidecar-rows SIDECAR_ROWS]
                                                   [--sidecar-dir DIR]
                                                   [--bounds BOUNDS]
+                                                  [--basemap BASEMAP]
                                                   [--no-basemap]
                                                   [--basemap-source BASEMAP_SOURCE]
 
@@ -2307,6 +2349,10 @@ Map events by magnitude.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -2364,6 +2410,7 @@ Plot event trace comparisons.
                                                      [--sidecar-rows SIDECAR_ROWS]
                                                      [--sidecar-dir DIR]
                                                      [--bounds BOUNDS]
+                                                     [--basemap BASEMAP]
                                                      [--no-basemap]
                                                      [--basemap-source BASEMAP_SOURCE]
 
@@ -2549,6 +2596,10 @@ Plot event trace comparisons.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -2644,7 +2695,9 @@ Plot record-window coverage.
                                               [--write-sidecar]
                                               [--sidecar-rows SIDECAR_ROWS]
                                               [--sidecar-dir DIR]
-                                              [--bounds BOUNDS] [--no-basemap]
+                                              [--bounds BOUNDS]
+                                              [--basemap BASEMAP]
+                                              [--no-basemap]
                                               [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -2829,6 +2882,10 @@ Plot record-window coverage.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -2885,6 +2942,7 @@ Plot station record coverage.
                                                [--sidecar-rows SIDECAR_ROWS]
                                                [--sidecar-dir DIR]
                                                [--bounds BOUNDS]
+                                               [--basemap BASEMAP]
                                                [--no-basemap]
                                                [--basemap-source BASEMAP_SOURCE]
 
@@ -3070,6 +3128,10 @@ Plot station record coverage.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -3130,6 +3192,7 @@ Map station/event context with beachballs.
                                                       [--sidecar-dir DIR]
                                                       [--stations PATH]
                                                       [--bounds BOUNDS]
+                                                      [--basemap BASEMAP]
                                                       [--no-basemap]
                                                       [--basemap-source BASEMAP_SOURCE]
 
@@ -3322,6 +3385,10 @@ Map station/event context with beachballs.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -3380,6 +3447,7 @@ Plot station and event context.
                                                     [--sidecar-dir DIR]
                                                     [--events PATH]
                                                     [--bounds BOUNDS]
+                                                    [--basemap BASEMAP]
                                                     [--no-basemap]
                                                     [--basemap-source BASEMAP_SOURCE]
 
@@ -3572,6 +3640,10 @@ Plot station and event context.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -3630,6 +3702,7 @@ Map station/event network geometry.
                                                     [--sidecar-dir DIR]
                                                     [--events PATH]
                                                     [--bounds BOUNDS]
+                                                    [--basemap BASEMAP]
                                                     [--no-basemap]
                                                     [--basemap-source BASEMAP_SOURCE]
 
@@ -3822,6 +3895,10 @@ Map station/event network geometry.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -3873,7 +3950,8 @@ Plot the study domain map.
                                            [--title TITLE] [--write-sidecar]
                                            [--sidecar-rows SIDECAR_ROWS]
                                            [--sidecar-dir DIR] [--events PATH]
-                                           [--bounds BOUNDS] [--no-basemap]
+                                           [--bounds BOUNDS]
+                                           [--basemap BASEMAP] [--no-basemap]
                                            [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
@@ -4065,6 +4143,10 @@ Plot the study domain map.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -4231,6 +4313,7 @@ Plot event radial trace section.
                                                            [--sidecar-rows SIDECAR_ROWS]
                                                            [--sidecar-dir DIR]
                                                            [--bounds BOUNDS]
+                                                           [--basemap BASEMAP]
                                                            [--no-basemap]
                                                            [--basemap-source BASEMAP_SOURCE]
 
@@ -4416,6 +4499,10 @@ Plot event radial trace section.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -4490,7 +4577,8 @@ Plot observed/synthetic record sections.
        [--scale SCALE] [--time-limit-s TIME_LIMIT_S]
        [--max-records MAX_RECORDS] [--max-traces MAX_TRACES] [--title TITLE]
        [--write-sidecar] [--sidecar-rows SIDECAR_ROWS] [--sidecar-dir DIR]
-       [--bounds BOUNDS] [--no-basemap] [--basemap-source BASEMAP_SOURCE]
+       [--bounds BOUNDS] [--basemap BASEMAP] [--no-basemap]
+       [--basemap-source BASEMAP_SOURCE]
 
 .. rubric:: Configured defaults
 
@@ -4674,6 +4762,10 @@ Plot observed/synthetic record sections.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -4730,6 +4822,7 @@ Plot a waveform record section.
                                                [--sidecar-rows SIDECAR_ROWS]
                                                [--sidecar-dir DIR]
                                                [--bounds BOUNDS]
+                                               [--basemap BASEMAP]
                                                [--no-basemap]
                                                [--basemap-source BASEMAP_SOURCE]
 
@@ -4915,6 +5008,10 @@ Plot a waveform record section.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -4974,6 +5071,7 @@ Map station/event waveforms.
                                                            [--sidecar-rows SIDECAR_ROWS]
                                                            [--sidecar-dir DIR]
                                                            [--bounds BOUNDS]
+                                                           [--basemap BASEMAP]
                                                            [--no-basemap]
                                                            [--basemap-source BASEMAP_SOURCE]
 
@@ -5159,6 +5257,10 @@ Map station/event waveforms.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag
@@ -5218,6 +5320,7 @@ Plot waveform overlay matrix.
                                                         [--sidecar-rows SIDECAR_ROWS]
                                                         [--sidecar-dir DIR]
                                                         [--bounds BOUNDS]
+                                                        [--basemap BASEMAP]
                                                         [--no-basemap]
                                                         [--basemap-source BASEMAP_SOURCE]
 
@@ -5403,6 +5506,10 @@ Plot waveform overlay matrix.
      - No
      -
      - Named bounds from config or comma-separated lon_min,lon_max,lat_min,lat_max.
+   * - ``--basemap``
+     - No
+     -
+     - Enable or disable basemap rendering (true/false).
    * - ``--no-basemap``
      - No
      - Flag

@@ -459,7 +459,11 @@ def test_waveform_qc_summary_combines_source_checkpoints_without_returning_rows(
         rows.to_csv(checkpoint_path, index=False)
         return rows
 
-    monkeypatch.setattr(qc_workflow_module, "build_waveform_trace_qc_summary", fake_build_waveform_trace_qc_summary)
+    # The workflow imports the per-source builder lazily from the inventory module.
+    monkeypatch.setattr(
+        "spatial_vtk.qc.build.inventory.build_waveform_trace_qc_summary",
+        fake_build_waveform_trace_qc_summary,
+    )
 
     result = build_waveform_qc_summary(
         event_stations,

@@ -11,9 +11,27 @@ from matplotlib import pyplot as plt
 
 import spatial_vtk.cli as cli
 from spatial_vtk.cli import main
+
+
+@pytest.fixture(autouse=True)
+def _wide_help_columns(monkeypatch):
+    """Render argparse help at a fixed wide width.
+
+    argparse wraps help to the terminal width and breaks long flags at hyphens
+    (``--observed-`` / ``output``), so help-text assertions would otherwise
+    depend on the terminal running the tests.
+    """
+
+    monkeypatch.setenv("COLUMNS", "200")
 from spatial_vtk.cli import _dashboard_cli_readiness_columns
 from spatial_vtk.cli import _read_table
 from spatial_vtk.cli import _write_table
+
+
+def _flat(text: str) -> str:
+    """Collapse whitespace so docs assertions survive line rewrapping."""
+
+    return " ".join(str(text).split())
 
 
 def test_cli_help(capsys):
@@ -274,17 +292,17 @@ def test_cli_spatial_summaries_help(capsys):
     assert excinfo.value.code == 0
     captured = capsys.readouterr()
     help_text = " ".join(captured.out.split())
-    assert "Build standard spatial-statistics summary tables" in captured.out
-    assert "--station-metadata" in captured.out
-    assert "--station-metadata-table" in captured.out
-    assert "--metrics-table" in captured.out
-    assert "--checkpoint-dir" in captured.out
-    assert "--no-resume" in captured.out
-    assert "svtk spatial summaries [-h] [--metrics-table PATH] [--config PATH]" in captured.out
-    assert "[--station-metadata-table PATH] [--checkpoint-dir DIR]" in captured.out
-    assert "default config is set with 'svtk config set'" in help_text
-    assert "Prefer --metrics-table; --metrics is a legacy alias" in help_text
-    assert "Prefer --station-metadata-table; --station-metadata is a legacy alias" in help_text
+    assert _flat("Build standard spatial-statistics summary tables") in _flat(captured.out)
+    assert _flat("--station-metadata") in _flat(captured.out)
+    assert _flat("--station-metadata-table") in _flat(captured.out)
+    assert _flat("--metrics-table") in _flat(captured.out)
+    assert _flat("--checkpoint-dir") in _flat(captured.out)
+    assert _flat("--no-resume") in _flat(captured.out)
+    assert _flat("svtk spatial summaries [-h] [--metrics-table PATH] [--config PATH]") in _flat(captured.out)
+    assert _flat("[--station-metadata-table PATH] [--checkpoint-dir DIR]") in _flat(captured.out)
+    assert _flat("default config is set with 'svtk config set'") in _flat(help_text)
+    assert _flat("Prefer --metrics-table; --metrics is a legacy alias") in _flat(help_text)
+    assert _flat("Prefer --station-metadata-table; --station-metadata is a legacy alias") in _flat(help_text)
 
 
 def test_cli_spatial_summaries_use_saved_config_defaults(tmp_path, monkeypatch, capsys):
@@ -592,34 +610,34 @@ def test_cli_spatial_geojson_and_corridor_help(capsys):
         main(["spatial", "geojson-summaries", "--help"])
     assert excinfo.value.code == 0
     geojson_help = capsys.readouterr().out
-    assert "Metric rows table" in geojson_help
-    assert "--metrics-table" in geojson_help
-    assert "--region-geojson" in geojson_help
-    assert "--output-table-key" in geojson_help
-    assert "svtk spatial geojson-summaries [-h] [--metrics-table PATH]" in geojson_help
-    assert "[--region-geojson PATH]" in geojson_help
-    assert "[--chunksize N]" in geojson_help
-    assert "[--output-table-key KEY]" in geojson_help
-    assert "not a filesystem path" in geojson_help
-    assert "--chunksize" in geojson_help
-    assert "--selector" in geojson_help
+    assert _flat("Metric rows table") in _flat(geojson_help)
+    assert _flat("--metrics-table") in _flat(geojson_help)
+    assert _flat("--region-geojson") in _flat(geojson_help)
+    assert _flat("--output-table-key") in _flat(geojson_help)
+    assert _flat("svtk spatial geojson-summaries [-h] [--metrics-table PATH]") in _flat(geojson_help)
+    assert _flat("[--region-geojson PATH]") in _flat(geojson_help)
+    assert _flat("[--chunksize N]") in _flat(geojson_help)
+    assert _flat("[--output-table-key KEY]") in _flat(geojson_help)
+    assert _flat("not a filesystem path") in _flat(geojson_help)
+    assert _flat("--chunksize") in _flat(geojson_help)
+    assert _flat("--selector") in _flat(geojson_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["spatial", "corridors", "--help"])
     assert excinfo.value.code == 0
     corridor_help = capsys.readouterr().out
-    assert "Region GeoJSON path" in corridor_help
-    assert "--region-geojson" in corridor_help
-    assert "--records" in corridor_help
-    assert "--records-table" in corridor_help
-    assert "--stations" in corridor_help
-    assert "--station-table" in corridor_help
-    assert "--event-table" in corridor_help
-    assert "--output-table-key" in corridor_help
-    assert "svtk spatial corridors [-h] [--region-geojson PATH]" in corridor_help
-    assert "[--station-table PATH]" in corridor_help
-    assert "[--event-table PATH] [--records-table PATH] [--config PATH]" in corridor_help
-    assert "[--output-table-key KEY]" in corridor_help
+    assert _flat("Region GeoJSON path") in _flat(corridor_help)
+    assert _flat("--region-geojson") in _flat(corridor_help)
+    assert _flat("--records") in _flat(corridor_help)
+    assert _flat("--records-table") in _flat(corridor_help)
+    assert _flat("--stations") in _flat(corridor_help)
+    assert _flat("--station-table") in _flat(corridor_help)
+    assert _flat("--event-table") in _flat(corridor_help)
+    assert _flat("--output-table-key") in _flat(corridor_help)
+    assert _flat("svtk spatial corridors [-h] [--region-geojson PATH]") in _flat(corridor_help)
+    assert _flat("[--station-table PATH]") in _flat(corridor_help)
+    assert _flat("[--event-table PATH] [--records-table PATH] [--config PATH]") in _flat(corridor_help)
+    assert _flat("[--output-table-key KEY]") in _flat(corridor_help)
 
 
 def test_cli_spatial_geojson_and_corridors_dispatch_configured_workflows(tmp_path, monkeypatch, capsys):
@@ -742,17 +760,17 @@ def test_cli_qc_build_help(capsys):
         main(["qc", "build", "--help"])
     assert excinfo.value.code == 0
     captured = capsys.readouterr()
-    assert "Build standard QC trace, inventory, and overlap tables" in captured.out
-    assert "--event-stations" in captured.out
-    assert "--overlap-inventory-output" in captured.out
-    assert "--qc-trace-summary-output" in captured.out
-    assert "--qc-inventory-output" in captured.out
-    assert "--qc-overlap-inventory-output" in captured.out
-    assert "[--qc-trace-summary-output QC_TRACE_SUMMARY_OUTPUT]" in captured.out
-    assert "Prefer --qc-trace-summary-output" in captured.out
-    assert "--trace-output is a legacy alias" in captured.out
-    assert "qc_trace_summary" in captured.out
-    assert "qc_inventory_overlap" in captured.out
+    assert _flat("Build standard QC trace, inventory, and overlap tables") in _flat(captured.out)
+    assert _flat("--event-stations") in _flat(captured.out)
+    assert _flat("--overlap-inventory-output") in _flat(captured.out)
+    assert _flat("--qc-trace-summary-output") in _flat(captured.out)
+    assert _flat("--qc-inventory-output") in _flat(captured.out)
+    assert _flat("--qc-overlap-inventory-output") in _flat(captured.out)
+    assert _flat("[--qc-trace-summary-output PATH]") in _flat(captured.out)
+    assert _flat("Prefer --qc-trace-summary-output") in _flat(captured.out)
+    assert _flat("--trace-output is a legacy alias") in _flat(captured.out)
+    assert _flat("qc_trace_summary") in _flat(captured.out)
+    assert _flat("qc_inventory_overlap") in _flat(captured.out)
 
 
 def test_cli_qc_build_accepts_clear_output_aliases(tmp_path, monkeypatch, capsys):
@@ -1581,14 +1599,14 @@ def test_generated_cli_reference_names_metrics_run_defaults():
     root = Path(__file__).resolve().parents[1]
     text = (root / "docs" / "reference" / "cli" / "metrics.rst").read_text(encoding="utf-8")
     section = text.split(".. _cli-svtk-metrics-run:", maxsplit=1)[1].split(".. _cli-svtk-metrics-run-batch:", maxsplit=1)[0]
-    assert "[--tasks PATH]" in section
-    assert "[--output PATH]" in section
-    assert "--tasks TASKS --output OUTPUT" not in section
-    assert "Filesystem path. Metric task table CSV or Parquet path" in section
-    assert "Filesystem path. Metric row output CSV or Parquet path" in section
-    assert "Defaults to configured output table 'metric_tasks'" in section
-    assert "Defaults to configured output table 'metric_rows'" in section
-    assert "Spatial-VTK config used to resolve default task/output paths" in section
+    assert _flat("[--tasks PATH]") in _flat(section)
+    assert _flat("[--metric-rows PATH]") in _flat(section)
+    assert _flat("--tasks TASKS --output OUTPUT") not in _flat(section)
+    assert _flat("Filesystem path. Metric task table CSV or Parquet path") in _flat(section)
+    assert _flat("Filesystem path. Metric row output CSV or Parquet path") in _flat(section)
+    assert _flat("Defaults to configured output table 'metric_tasks'") in _flat(section)
+    assert _flat("Defaults to configured output table 'metric_rows'") in _flat(section)
+    assert _flat("Spatial-VTK config used to resolve default task/output paths") in _flat(section)
 
 
 def test_generated_cli_reference_names_io_inventory_defaults():
@@ -1699,72 +1717,72 @@ def test_cli_metrics_workflow_help_exposes_artifact_aliases(capsys):
         main(["metrics", "inventories", "--help"])
     assert excinfo.value.code == 0
     inventory_help = " ".join(capsys.readouterr().out.split())
-    assert "[--observed-inventory-output PATH]" in inventory_help
-    assert "[--synthetic-inventory-output PATH]" in inventory_help
-    assert "--observed-inventory-output" in inventory_help
-    assert "--synthetic-inventory-output" in inventory_help
-    assert "Prefer --observed-inventory-output; --observed-output is a legacy alias." in inventory_help
-    assert "Prefer --synthetic-inventory-output; --synthetic-output is a legacy alias." in inventory_help
-    assert "Preprocessed trace metadata" in inventory_help
-    assert "observed_metric_inventory" in inventory_help
-    assert "synthetic_metric_inventory" in inventory_help
+    assert _flat("[--observed-inventory-output PATH]") in _flat(inventory_help)
+    assert _flat("[--synthetic-inventory-output PATH]") in _flat(inventory_help)
+    assert _flat("--observed-inventory-output") in _flat(inventory_help)
+    assert _flat("--synthetic-inventory-output") in _flat(inventory_help)
+    assert _flat("Prefer --observed-inventory-output; --observed-output is a legacy alias.") in _flat(inventory_help)
+    assert _flat("Prefer --synthetic-inventory-output; --synthetic-output is a legacy alias.") in _flat(inventory_help)
+    assert _flat("Preprocessed trace metadata") in _flat(inventory_help)
+    assert _flat("observed_metric_inventory") in _flat(inventory_help)
+    assert _flat("synthetic_metric_inventory") in _flat(inventory_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["metrics", "plan", "--help"])
     assert excinfo.value.code == 0
     plan_help = " ".join(capsys.readouterr().out.split())
-    assert "--observed-metric-inventory" in plan_help
-    assert "--synthetic-metric-inventory" in plan_help
-    assert "--metric-plan-output" in plan_help
-    assert "Defaults to configured output table 'observed_metric_inventory'" in plan_help
-    assert "Defaults to configured output table 'synthetic_metric_inventory'" in plan_help
+    assert _flat("--observed-metric-inventory") in _flat(plan_help)
+    assert _flat("--synthetic-metric-inventory") in _flat(plan_help)
+    assert _flat("--metric-plan-output") in _flat(plan_help)
+    assert _flat("Defaults to configured output table 'observed_metric_inventory'") in _flat(plan_help)
+    assert _flat("Defaults to configured output table 'synthetic_metric_inventory'") in _flat(plan_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["metrics", "estimate", "--help"])
     assert excinfo.value.code == 0
     estimate_help = " ".join(capsys.readouterr().out.split())
-    assert "--metric-manifest" in estimate_help
-    assert "--metric-task-estimate-output" in estimate_help
+    assert _flat("--metric-manifest") in _flat(estimate_help)
+    assert _flat("--metric-task-estimate-output") in _flat(estimate_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["metrics", "run", "--help"])
     assert excinfo.value.code == 0
     run_help = " ".join(capsys.readouterr().out.split())
-    assert "--task-table" in run_help
-    assert "--metric-rows" in run_help
-    assert "Metric task table CSV or Parquet path" in run_help
-    assert "Metric row output CSV or Parquet path" in run_help
+    assert _flat("--task-table") in _flat(run_help)
+    assert _flat("--metric-rows") in _flat(run_help)
+    assert _flat("Metric task table CSV or Parquet path") in _flat(run_help)
+    assert _flat("Metric row output CSV or Parquet path") in _flat(run_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["metrics", "batch-status", "--help"])
     assert excinfo.value.code == 0
     batch_status_help = " ".join(capsys.readouterr().out.split())
-    assert "--metric-manifest" in batch_status_help
-    assert "Metric workflow manifest JSON" in batch_status_help
-    assert "--missing-limit" in batch_status_help
+    assert _flat("--metric-manifest") in _flat(batch_status_help)
+    assert _flat("Metric workflow manifest JSON") in _flat(batch_status_help)
+    assert _flat("--missing-limit") in _flat(batch_status_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["metrics", "merge-batches", "--help"])
     assert excinfo.value.code == 0
     merge_help = " ".join(capsys.readouterr().out.split())
-    assert "--metric-manifest" in merge_help
-    assert "--metric-rows-output" in merge_help
+    assert _flat("--metric-manifest") in _flat(merge_help)
+    assert _flat("--metric-rows-output") in _flat(merge_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["metrics", "cache-waveforms", "--help"])
     assert excinfo.value.code == 0
     cache_help = " ".join(capsys.readouterr().out.split())
-    assert "--metric-manifest" in cache_help
-    assert "--cached-metric-manifest-output" in cache_help
+    assert _flat("--metric-manifest") in _flat(cache_help)
+    assert _flat("--cached-metric-manifest-output") in _flat(cache_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["metrics", "slurm", "--help"])
     assert excinfo.value.code == 0
     slurm_help = " ".join(capsys.readouterr().out.split())
-    assert "--metric-manifest" in slurm_help
-    assert "--metrics-slurm-script-output" in slurm_help
-    assert "--incomplete-only" in slurm_help
-    assert "--overwrite-batches" in slurm_help
+    assert _flat("--metric-manifest") in _flat(slurm_help)
+    assert _flat("--metrics-slurm-script-output") in _flat(slurm_help)
+    assert _flat("--incomplete-only") in _flat(slurm_help)
+    assert _flat("--overwrite-batches") in _flat(slurm_help)
 
 
 def test_generated_cli_reference_names_metrics_workflow_artifact_aliases():
@@ -1956,24 +1974,24 @@ def test_generated_cli_reference_names_spatial_summary_aliases():
     )[0]
     summaries_section = text.split(".. _cli-svtk-spatial-summaries:", maxsplit=1)[1]
 
-    assert "``--metrics-table``, ``--metrics``" in derived_section
-    assert "``--metric-field-table``, ``--metric-field``" in derived_section
-    assert "``--station-bias-table``, ``--station-bias``" in derived_section
-    assert "Prefer --metrics-table; --metrics is a legacy alias." in derived_section
-    assert "Prefer --metric-field-table; --metric-field is a legacy alias." in derived_section
-    assert "Prefer --station-bias-table; --station-bias is a legacy alias." in derived_section
-    assert "svtk spatial derived-outputs [-h] [--metrics-table PATH]" in derived_section
-    assert "[--metric-field-table PATH]" in derived_section
-    assert "[--station-bias-table PATH] [--config PATH]" in derived_section
-    assert "[--outputs KEYS]" in derived_section
-    assert "``--metrics-table``, ``--metrics``" in summaries_section
-    assert "``--station-metadata-table``, ``--station-metadata``" in summaries_section
-    assert "Prefer --metrics-table; --metrics is a legacy alias." in summaries_section
-    assert "Prefer --station-metadata-table; --station-metadata is a legacy alias." in summaries_section
-    assert "svtk spatial summaries [-h] [--metrics-table PATH] [--config PATH]" in summaries_section
-    assert "[--station-metadata-table PATH] [--checkpoint-dir DIR]" in summaries_section
-    assert "metrics_long" in summaries_section
-    assert "prepared_stations" in summaries_section
+    assert _flat("``--metrics-table``, ``--metrics``") in _flat(derived_section)
+    assert _flat("``--metric-field-table``, ``--metric-field``") in _flat(derived_section)
+    assert _flat("``--station-bias-table``, ``--station-bias``") in _flat(derived_section)
+    assert _flat("Prefer --metrics-table; --metrics is a legacy alias.") in _flat(derived_section)
+    assert _flat("Prefer --metric-field-table; --metric-field is a legacy alias.") in _flat(derived_section)
+    assert _flat("Prefer --station-bias-table; --station-bias is a legacy alias.") in _flat(derived_section)
+    assert _flat("svtk spatial derived-outputs [-h] [--metrics-table PATH]") in _flat(derived_section)
+    assert _flat("[--metric-field-table PATH]") in _flat(derived_section)
+    assert _flat("[--station-bias-table PATH] [--config PATH]") in _flat(derived_section)
+    assert _flat("[--outputs KEYS]") in _flat(derived_section)
+    assert _flat("``--metrics-table``, ``--metrics``") in _flat(summaries_section)
+    assert _flat("``--station-metadata-table``, ``--station-metadata``") in _flat(summaries_section)
+    assert _flat("Prefer --metrics-table; --metrics is a legacy alias.") in _flat(summaries_section)
+    assert _flat("Prefer --station-metadata-table; --station-metadata is a legacy alias.") in _flat(summaries_section)
+    assert _flat("svtk spatial summaries [-h] [--metrics-table PATH] [--config PATH]") in _flat(summaries_section)
+    assert _flat("[--station-metadata-table PATH] [--checkpoint-dir DIR]") in _flat(summaries_section)
+    assert _flat("metrics_long") in _flat(summaries_section)
+    assert _flat("prepared_stations") in _flat(summaries_section)
 
 
 def test_cli_workflow_uses_curated_commands_for_standard_steps():
@@ -2067,20 +2085,20 @@ def test_cli_reference_frames_svtk_call_as_advanced_escape_hatch():
     call_text = (root / "docs" / "reference" / "cli" / "call.rst").read_text(encoding="utf-8")
     cli_source = (root / "src" / "spatial_vtk" / "cli" / "__init__.py").read_text(encoding="utf-8")
 
-    assert "Advanced one-off escape hatch" in index_text
-    assert "Advanced Escape Hatch" in call_text
-    assert "Prefer the named ``config``, ``io``, ``qc``, ``metrics``" in index_text
-    assert "one-off public Spatial-VTK functions outside the named workflow commands" in call_text
-    assert "Register the advanced one-off public-function CLI command" in cli_source
-    assert "advanced public-function call result" in cli_source
-    assert "spatial_vtk.config.metric_display_name" in call_text
-    assert "spatial_vtk.config.labels.metric_display_name" not in call_text
-    assert "Call any importable Spatial-VTK Python function." not in index_text
-    assert "Call any importable Spatial-VTK Python function." not in call_text
-    assert "do not yet have curated" not in index_text
-    assert "do not yet have curated" not in call_text
-    assert "generic Python-call CLI command" not in cli_source
-    assert "generic command result" not in cli_source
+    assert _flat("``svtk call`` is an advanced one-off escape hatch") in _flat(index_text)
+    assert _flat("Advanced Escape Hatch") in _flat(call_text)
+    assert _flat("Prefer the named ``config``, ``io``, ``qc``, ``metrics``") in _flat(index_text)
+    assert _flat("one-off public Spatial-VTK functions outside the named workflow commands") in _flat(call_text)
+    assert _flat("Register the advanced one-off public-function CLI command") in _flat(cli_source)
+    assert _flat("advanced public-function call result") in _flat(cli_source)
+    assert _flat("spatial_vtk.config.metric_display_name") in _flat(call_text)
+    assert _flat("spatial_vtk.config.labels.metric_display_name") not in _flat(call_text)
+    assert _flat("Call any importable Spatial-VTK Python function.") not in _flat(index_text)
+    assert _flat("Call any importable Spatial-VTK Python function.") not in _flat(call_text)
+    assert _flat("do not yet have curated") not in _flat(index_text)
+    assert _flat("do not yet have curated") not in _flat(call_text)
+    assert _flat("generic Python-call CLI command") not in _flat(cli_source)
+    assert _flat("generic command result") not in _flat(cli_source)
 
 
 def test_metric_cli_commands_use_public_metrics_surface():
@@ -3704,16 +3722,16 @@ def test_cli_metrics_outputs_help_exposes_clear_aliases(capsys):
         main(["metrics", "outputs", "--help"])
     assert excinfo.value.code == 0
     captured = capsys.readouterr()
-    assert "--metric-rows" in captured.out
-    assert "--metrics-output-dir" in captured.out
-    assert "--event-table" in captured.out
-    assert "--station-table" in captured.out
-    assert "Raw metric workflow rows" in captured.out
-    assert "Prefer --metrics-output-dir" in captured.out
-    assert "Prefer --event-table" in captured.out
-    assert "Prefer --station-table" in captured.out
-    assert "prepared_events" in captured.out
-    assert "prepared_stations" in captured.out
+    assert _flat("--metric-rows") in _flat(captured.out)
+    assert _flat("--metrics-output-dir") in _flat(captured.out)
+    assert _flat("--event-table") in _flat(captured.out)
+    assert _flat("--station-table") in _flat(captured.out)
+    assert _flat("Raw metric workflow rows") in _flat(captured.out)
+    assert _flat("Prefer --metrics-output-dir") in _flat(captured.out)
+    assert _flat("Prefer --event-table") in _flat(captured.out)
+    assert _flat("Prefer --station-table") in _flat(captured.out)
+    assert _flat("prepared_events") in _flat(captured.out)
+    assert _flat("prepared_stations") in _flat(captured.out)
 
 
 def test_cli_metrics_outputs_uses_aliases_and_configured_metadata(tmp_path, monkeypatch):
@@ -3753,6 +3771,8 @@ outputs:
         return {"metrics_long": path}
 
     monkeypatch.setattr(workflow, "write_metric_outputs", fake_write_metric_outputs)
+    # The CLI imports this helper from the public ``spatial_vtk.metrics`` entry point.
+    monkeypatch.setattr("spatial_vtk.metrics.write_metric_outputs", fake_write_metric_outputs)
 
     assert main(
         [
@@ -4589,52 +4609,52 @@ def test_cli_dashboard_help_exposes_clear_path_aliases(capsys):
     root = Path(__file__).resolve().parents[1]
     dashboard_reference = (root / "docs" / "reference" / "cli" / "dashboard.rst").read_text(encoding="utf-8")
     cli_source = (root / "src" / "spatial_vtk" / "cli" / "__init__.py").read_text(encoding="utf-8")
-    assert "METRICS_ROOT" not in dashboard_reference
-    assert "SUMMARY_ROOT" not in dashboard_reference
-    assert "--metrics-dataset-dir" in dashboard_reference
-    assert "--dashboard-summary-table-dir" in dashboard_reference
-    assert 'dest="metrics_dataset_dir"' in cli_source
-    assert 'dest="dashboard_summary_table_dir"' in cli_source
-    assert "args.metrics_root" not in cli_source
-    assert "args.summary_root" not in cli_source
+    assert _flat("METRICS_ROOT") not in _flat(dashboard_reference)
+    assert _flat("SUMMARY_ROOT") not in _flat(dashboard_reference)
+    assert _flat("--metrics-dataset-dir") in _flat(dashboard_reference)
+    assert _flat("--dashboard-summary-table-dir") in _flat(dashboard_reference)
+    assert _flat('dest="metrics_dataset_dir"') in _flat(cli_source)
+    assert _flat('dest="dashboard_summary_table_dir"') in _flat(cli_source)
+    assert _flat("args.metrics_root") not in _flat(cli_source)
+    assert _flat("args.summary_root") not in _flat(cli_source)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["dashboard", "metrics", "--help"])
     assert excinfo.value.code == 0
     metrics_help = capsys.readouterr().out
-    assert "--metrics-dataset-dir" in metrics_help
-    assert "--metrics-dataset" in metrics_help
-    assert "--metrics-root" in metrics_help
-    assert "--dashboard-summary-table-dir" in metrics_help
-    assert "--dashboard-summary-dir" in metrics_help
-    assert "--summary-root" in metrics_help
-    assert "Metrics dashboard row dataset directory" in metrics_help
-    assert "row-level data used by metric filters" in metrics_help
-    assert "Dashboard summary-table directory" in metrics_help
-    assert "--row-limit" in metrics_help
-    assert "--summary-display-rows" in metrics_help
-    assert "--download-rows" in metrics_help
-    assert "model_metric_band" in metrics_help
-    assert "station_rollup" in metrics_help
-    assert "metrics_dashboard" in metrics_help
-    assert "dashboard_summaries" in metrics_help
-    assert "when --config is passed or a default config is set with 'svtk config set'" in metrics_help
-    assert "Prefer --metrics-dataset-dir" in metrics_help
-    assert "--metrics-root and --metrics-dataset are legacy aliases" in metrics_help
-    assert "Prefer --dashboard-summary-table-dir" in metrics_help
-    assert "--summary-root and --dashboard-summary-dir are legacy aliases" in metrics_help
-    assert "METRICS_ROOT" not in metrics_help
-    assert "SUMMARY_ROOT" not in metrics_help
+    assert _flat("--metrics-dataset-dir") in _flat(metrics_help)
+    assert _flat("--metrics-dataset") in _flat(metrics_help)
+    assert _flat("--metrics-root") in _flat(metrics_help)
+    assert _flat("--dashboard-summary-table-dir") in _flat(metrics_help)
+    assert _flat("--dashboard-summary-dir") in _flat(metrics_help)
+    assert _flat("--summary-root") in _flat(metrics_help)
+    assert _flat("Metrics dashboard row dataset directory") in _flat(metrics_help)
+    assert _flat("row-level data used by metric filters") in _flat(metrics_help)
+    assert _flat("Dashboard summary-table directory") in _flat(metrics_help)
+    assert _flat("--row-limit") in _flat(metrics_help)
+    assert _flat("--summary-display-rows") in _flat(metrics_help)
+    assert _flat("--download-rows") in _flat(metrics_help)
+    assert _flat("model_metric_band") in _flat(metrics_help)
+    assert _flat("station_rollup") in _flat(metrics_help)
+    assert _flat("metrics_dashboard") in _flat(metrics_help)
+    assert _flat("dashboard_summaries") in _flat(metrics_help)
+    assert _flat("when --config is passed or a default config is set with 'svtk config set'") in _flat(metrics_help)
+    assert _flat("Prefer --metrics-dataset-dir") in _flat(metrics_help)
+    assert _flat("--metrics-root and --metrics-dataset are legacy aliases") in _flat(metrics_help)
+    assert _flat("Prefer --dashboard-summary-table-dir") in _flat(metrics_help)
+    assert _flat("--summary-root and --dashboard-summary-dir are legacy aliases") in _flat(metrics_help)
+    assert _flat("METRICS_ROOT") not in _flat(metrics_help)
+    assert _flat("SUMMARY_ROOT") not in _flat(metrics_help)
 
     with pytest.raises(SystemExit) as excinfo:
         main(["dashboard", "qc", "--help"])
     assert excinfo.value.code == 0
     qc_help = capsys.readouterr().out
-    assert "--qc-trace-summary" in qc_help
-    assert "[--qc-trace-summary PATH]" in qc_help
-    assert "qc_trace_summary" in qc_help
-    assert "Prefer --qc-trace-summary" in qc_help
-    assert "--trace-summary is a legacy alias" in qc_help
+    assert _flat("--qc-trace-summary") in _flat(qc_help)
+    assert _flat("[--qc-trace-summary PATH]") in _flat(qc_help)
+    assert _flat("qc_trace_summary") in _flat(qc_help)
+    assert _flat("Prefer --qc-trace-summary") in _flat(qc_help)
+    assert _flat("--trace-summary is a legacy alias") in _flat(qc_help)
 
 
 def test_cli_dashboard_missing_config_errors_name_dashboard_artifacts(tmp_path, monkeypatch, capsys):
@@ -4858,7 +4878,9 @@ outputs:
     assert payload["should_build_dashboard_outputs"] is False
     assert "metrics_long.parquet is not ready yet" in payload["message"]
     assert "metrics_long source table" in summary_items
-    assert "QC trace-summary table" in summary_items
+    # Table rows are keyed by dashboard table name; the readable label is artifact_label.
+    assert "qc_trace_summary" in summary_items
+    assert "QC trace-summary table" in {row["artifact_label"] for row in payload["readiness_summary"]}
     assert "metrics_long_path" in names
     assert "qc_trace_summary_path" in names
     assert "qc_inventory_overlap_path" in names
@@ -5047,8 +5069,8 @@ def test_cli_registered_plot_help_names_required_input_without_config_default(ca
         main(["plot", "metrics", "period-spectrogram", "--help"])
     assert excinfo.value.code == 0
     text = capsys.readouterr().out
-    assert "precomputed period-spectrogram table" in text
-    assert "This advanced figure requires an explicit table; pass --input-table or --input." in text
+    assert _flat("precomputed period-spectrogram table") in _flat(text)
+    assert _flat("This advanced figure requires an explicit table; pass --input-table or --input.") in _flat(text)
 
 
 def test_cli_registered_plot_missing_output_names_figure_role():

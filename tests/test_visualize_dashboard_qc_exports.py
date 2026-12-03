@@ -898,7 +898,7 @@ outputs:
             "log2_residual": [0.25],
         }
     )
-    source_rows.to_csv(tables_root / "metrics_long.csv", index=False)
+    source_rows.to_parquet(tables_root / "metrics_long.parquet", index=False)  # registered as Parquet
     source_rows.to_parquet(metric_dataset_root / "metrics_long.parquet", index=False)
     pd.DataFrame({"model": ["m1"], "metric": ["PGA"], "band": ["1-2 sec"], "n": [1], "med_log2_residual": [0.25]}).to_csv(
         summary_root / "model_metric_band.csv",
@@ -920,7 +920,7 @@ outputs:
     assert readiness.reason == "current"
     assert path_status["readiness"] == "missing"
 
-    source_rows.assign(distance_km=[10.0], azimuth_deg=[45.0]).to_csv(tables_root / "metrics_long.csv", index=False)
+    source_rows.assign(distance_km=[10.0], azimuth_deg=[45.0]).to_parquet(tables_root / "metrics_long.parquet", index=False)
     needs_path = dashboard_output_readiness(cfg=cfg, create_parent=False)
 
     assert needs_path.should_run is True
@@ -943,7 +943,7 @@ outputs:
     )
     cfg = SpatialVTKConfig.from_file(config_path)
     summary_root = tmp_path / "outputs" / "dashboards" / "dashboard_summaries"
-    summary_root.mkdir()
+    summary_root.mkdir(parents=True)
     pd.DataFrame(
         {
             "model": ["m1", "m2", "m3"],
@@ -969,7 +969,8 @@ outputs:
     assert previews["model_metric_band"]["model"].tolist() == ["m1", "m2"]
     assert len(previews["station_rollup"]) == 2
     assert previews["station_rollup"]["station"].tolist() == ["STA", "STB"]
-    with pytest.raises(FileNotFoundError, match="path_hex"):
+    # Raises on the first configured summary table that is absent.
+    with pytest.raises(FileNotFoundError, match="Dashboard summary table does not exist"):
         preview_dashboard_summary_tables(summary_root, missing="raise")
     with pytest.raises(ValueError, match="missing must be"):
         preview_dashboard_summary_tables(summary_root, missing="ignore")

@@ -13,7 +13,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 project = "Spatial-VTK"
 author = "Brianna Birkel"
-extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon"]
+extensions = ["sphinx.ext.autodoc", "sphinx.ext.autosummary", "sphinx.ext.napoleon"]
+# API pages list fully qualified public names in autosummary tables on purpose.
+suppress_warnings = ["autosummary.import_cycle"]
+autosummary_generate = False
 templates_path = ["_templates"]
 exclude_patterns = ["_build", ".ipynb_checkpoints"]
 html_theme = "sphinx_rtd_theme"

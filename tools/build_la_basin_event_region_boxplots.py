@@ -19,16 +19,19 @@ from shapely.geometry import Point, shape
 
 import matplotlib
 
+try:  # run as ``python tools/<script>.py``
+    from site_paths import repo_path
+except ImportError:  # imported as ``tools.<module>``
+    from tools.site_paths import repo_path
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
 
-DEFAULT_OUTPUT_DIR = Path(
-    "/project2/jvidale_1700/spatial-vtk/runs/outputs/figures/user_requested_la_basin_event_region_boxplots"
-)
-DEFAULT_METRICS = Path("/project2/jvidale_1700/spatial-vtk/runs/outputs/tables/metrics_long.parquet")
-DEFAULT_GEOJSON = Path("/project2/jvidale_1700/spatial-vtk/runs/inputs/geospatial/regions_updated.geojson")
+DEFAULT_OUTPUT_DIR = repo_path("runs/outputs/figures/user_requested_la_basin_event_region_boxplots")
+DEFAULT_METRICS = repo_path("runs/outputs/tables/metrics_long.parquet")
+DEFAULT_GEOJSON = repo_path("runs/inputs/geospatial/regions_updated.geojson")
 DEFAULT_MODEL = "cvmsi_20260506_material_0p6x1p2_asdf"
 BASELINE_REGION = "Los Angeles Basin"
 PASSBAND_SCOPES: tuple[str | None, ...] = (None, "1-2 sec", "2-3 sec", "3-5 sec")
