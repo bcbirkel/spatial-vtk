@@ -19,6 +19,11 @@ BOUNDS = (-13306463.6, 3757338.5, -12836834.5, 4226967.6)
 
 def _write(path, data, crs):
     transform = from_bounds(*BOUNDS, data.shape[2], data.shape[1])
+    if crs is not None:
+        try:
+            rasterio.crs.CRS.from_user_input(crs)
+        except Exception as exc:  # PROJ database of this install cannot resolve EPSG codes
+            pytest.skip(f"rasterio cannot resolve {crs} in this environment: {exc}")
     with rasterio.open(path, "w", driver="GTiff", height=data.shape[1], width=data.shape[2], count=data.shape[0], dtype="uint8", crs=crs, transform=transform) as dst:
         dst.write(data)
 

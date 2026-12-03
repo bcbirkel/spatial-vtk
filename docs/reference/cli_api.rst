@@ -54,6 +54,8 @@ Command Groups
      - Prepare and launch Streamlit dashboards.
    * - :doc:`svtk call <cli/call>`
      - Advanced one-off public-function calls outside the named command groups.
+   * - :doc:`svtk gui <cli/gui>`
+     - Open the guided Spatial-VTK workbench in a web browser.
 
 Detailed Command Reference
 --------------------------
@@ -71,6 +73,7 @@ Detailed Command Reference
    cli/visualize
    cli/dashboard
    cli/call
+   cli/gui
 
 Plotting and Mapping Notes
 --------------------------
